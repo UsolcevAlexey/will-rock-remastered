@@ -2,19 +2,20 @@
 
 The goal is a single-player visual rebuild that retains the original campaign, timing, controls, encounters, progression, saves and audio from the player's installation. Networking is out of scope. Use disposable copies for all game tests. Keep the installation, derived resources and captures out of Git.
 
+Preserve the shipped visual identity throughout the campaign. Match silhouettes, palette, proportions, iconography and layout against original frames. Start with texture restoration and refine geometry only where it supports the original design. Aegis remains a technical experiment. This direction applies to earlier issue descriptions too.
+
 | Stage | GitHub issues | Exit evidence |
 | --- | --- | --- |
 | First model | #11–13 | Document the original hierarchy, export an original sidearm and inspect it from three views. |
+| Stock pistol restoration | #30 | Compare the repainted atlas on the unchanged weapon against the stock first-level frame. |
 | Integration trial | #14–18 | Show the weapon in motion in a disposable game environment with working attachment points and rollback. |
-| Front end | #19–21 | Navigate a new single-player menu, settings and HUD with keyboard and mouse. Check Russian labels and scaling. |
+| Front end | #19–21 | Navigate the restored single-player menu, settings and HUD with keyboard and mouse. Check Russian labels and scaling. |
 | Opening courtyard | #22–24 | Compare authored materials, rebuilt geometry and lighting from the original camera. Check collision and events. |
 | Character trial | #25 | Compare silhouette, pose, animation events and collision for one enemy. |
 | Campaign rollout | #26 | Inventory outstanding replacements and verify every level, including transitions, saves and performance on Windows 10 and 11. |
 
 ## Engine decision
 
-Keep the original runtime as a reference. Use portable GLB assets for design review. The Three.js studio is a preview tool. A game engine has not yet been selected.
-
-Start #14 with an unchanged model round trip and a reversible visual edit. Check that the right template is loaded. Measure vertex limits, skinning, material slots and firing events. If these block the required visual quality, compare a separate renderer driven by original game state and a standalone engine prototype on the same courtyard. Estimate scripting, physics, AI and save migration before choosing a standalone port.
+Use the original runtime for current tests. The #14 and #15 studies demonstrated reversible mesh replacement. Prefer the stock mesh when it already matches the visual target.
 
 A replacement is ready for gameplay review only when its visual changes can be toggled or rolled back and tested against the reference. Record discrepancies explicitly.

@@ -2,9 +2,21 @@
 
 Unofficial visual and compatibility project for the single-player campaign of Will Rock 1.2 on Windows 10 and 11.
 
-**Current work — original 3D assets.** The [visual rebuild roadmap](docs/visual-roadmap.md) starts with one first-person weapon. The previous [renderer tests](docs/renderer-tests.md) and Temple Light presets remain available for comparison.
+**Current direction — preserve the original art.** Follow the [visual roadmap](docs/visual-roadmap.md). Keep recognizable shapes, colors, proportions and animation. Refine surface detail using the installed assets as references.
 
-## Aegis sidearm study
+## Stock pistol restoration (#30)
+
+The first pass uses a repainted 1024×1024 atlas on the unchanged first-person model. Tested in the opening level at 1920×1080. The grip, slide and markings follow the original artwork. Fine lettering is an approximation. The separate clip shares the texture and needs further inspection.
+
+With PowerShell on Windows and Node 24, supply a local square opaque PNG matching the original UV layout and a clean copy of the 512×512 single-level template.
+
+~~~powershell
+./tools/stock-pistol.ps1 build/stock30.png build/wrtest/dg/textures/weapons/new_gun1.pct build/stock30.pct
+~~~
+
+The output must be a new file. With the game closed, replace only textures/weapons/new_gun1.pct in a disposable copy. Restore that file from the clean copy to undo the change. The repository includes the converter. The local artwork and game data stay private.
+
+## Archived Aegis sidearm study
 
 [Download the model](assets-src/sidearm/sidearm.glb) or rebuild a standalone interactive viewer. Aegis is a new visual concept with separate frame, slide and magazine groups. Its two attachment markers use provisional coordinates. A reduced 5,672-triangle version ran in the first campaign level with the original hands. See the [integration test and rollback instructions](docs/weapon-integration.md).
 
