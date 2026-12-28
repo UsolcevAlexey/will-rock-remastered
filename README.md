@@ -6,7 +6,7 @@ Unofficial visual and compatibility project for the single-player campaign of Wi
 
 ## Aegis sidearm study
 
-[Download the model](assets-src/sidearm/sidearm.glb) or rebuild a standalone interactive viewer. Aegis is a new visual concept with separate frame, slide and magazine groups. Its two attachment markers use provisional coordinates. It has no hands, animation or game integration yet. See the [integration notes](docs/weapon-integration.md).
+[Download the model](assets-src/sidearm/sidearm.glb) or rebuild a standalone interactive viewer. Aegis is a new visual concept with separate frame, slide and magazine groups. Its two attachment markers use provisional coordinates. A reduced 5,672-triangle version ran in the first campaign level with the original hands. See the [integration test and rollback instructions](docs/weapon-integration.md).
 
 Run from the repository root with Node.js 24 and npm. The GLB is already included. The second command regenerates it from source.
 

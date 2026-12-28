@@ -1,6 +1,34 @@
 # Pistol integration study
 
-**Decision for prototyping.** Keep the campaign executable as the gameplay reference. Validate the new model in a standalone viewer first. A replacement mesh in the original game remains unverified. This study only read local files and includes no extracted assets.
+**Prototype decision (#14).** Keep the campaign runtime for the next weapon pass. It can load replacement geometry through its own asset loader and reuse the hand rig, event tracks and save system. A separate renderer could support the studio materials and higher detail, but would need camera, depth, animation and effects synchronization. This experiment does not establish that the native renderer can deliver the final visual target.
+
+## First-level test
+
+Tested at 1920×1080 with dgVoodoo2 on D3D11 in a disposable copy. The converter reads only the two known input hashes and writes a new directory. No executable patches are required.
+
+| Variant | Observation |
+| --- | --- |
+| Round trip | Both files matched the clean inputs byte for byte. |
+| Probe | Moving the obj15 geometry by two local units produced a visible gap. |
+| Studio export, 41,088 triangles | The game crashed on level entry. The cause and engine limits remain unknown. |
+| Reduced export, 5,672 triangles | Aegis appeared in the player's hands. Switched weapons, quickloaded a pistol save, fired and reloaded without another crash. |
+| Restored pair | Hashes matched and the original pistol returned on a fresh level start. |
+
+The five replacement meshes reuse the original transforms and anchors. UVs sample flat BC1 color swatches. The studio surface detail is absent. Check grip intersections, muzzle alignment and animation timing in #15. The separate clip shares the texture and may look wrong. Pickup behavior and later levels remain untested.
+
+## Reproduce locally
+
+Install Three.js as in the repository README. Use a clean copy as input and a second, disposable installation for play. From the repository root in PowerShell, replacing the example input path as needed, run the following commands with unused output directories.
+
+~~~powershell
+$env:WR_TEST_COPY = "build/wrtest/dg"
+node assets-src/sidearm/model.mjs --legacy
+node --test tests/*.test.mjs
+node tools/sidearm.mjs $env:WR_TEST_COPY build/aegis-test aegis
+node tools/sidearm.mjs $env:WR_TEST_COPY build/restored-test roundtrip
+~~~
+
+With the game closed, copy pwp_clt.tpl into database/ and new_gun1.pct into textures/weapons/ in the disposable installation only. Use both files from aegis-test to install and both from restored-test to roll back. Restart the first level after each change. Keep generated files local.
 
 ## What the installed files establish
 
@@ -12,7 +40,7 @@ Paths below are relative to the game installation. The global model list in `lev
 | `pwp_clt_item.tpl` | Model_21, item effects | `lr_new_gun.pct` (256×256, 9 mips) |
 | `pwp_clt_clip.tpl` | Separate clip template | `new_gun1.pct` |
 
-All three PCT headers report format 12. None fits the existing converter's 512×512, ten-mip profile. The weapon texture has 131,072 bytes after its 86-byte header, consistent with one BC1 image. The model's material table names `new_gun1`, despite a separate `Colt02.pct` on disk. Eleven weapon templates contain an `arm01` reference. Confirm the actual file lookup in a disposable installation before making any material changes.
+All three PCT headers report format 12. None fits the existing converter's 512×512, ten-mip profile. The weapon texture has 131,072 bytes after its 86-byte header, consistent with one BC1 image. The model's material table names `new_gun1`, despite a separate `Colt02.pct` on disk. Eleven weapon templates contain an `arm01` reference. The palette test confirmed the first-person texture lookup.
 
 ## Mesh and animation boundaries
 
@@ -29,9 +57,3 @@ The 354,313-byte weapon template uses little-endian section IDs and absolute end
 | Arm_Left2_nospec | 440 | 865 | Right arm branch |
 
 The five non-arm meshes total 402 positions and 598 triangles. These are observed counts, not engine limits. The hierarchy suggests separate muzzle and ejection anchors. Their runtime roles, transforms and units still need confirmation. The same template contains the strings `PREPARE_TO_SHOOT`, `SHOOT`, `RECHARGE`, `FORCE_RECHARGE` and `TAKE_OFF`.
-
-## Integration gates
-
-1. Keep the new render model's frame, slide and magazine separate. Place named muzzle and ejection anchors. Check first-person silhouette, hand clearance and sights against a matched local reference.
-2. Validate an unchanged TPL round trip byte for byte, then verify a small visual change in a separate copy. Preserve node order, transforms, animation channels, material indices and event timing. Confirm UV, normal and skinning data before changing topology.
-3. Compare firing, reload, switch, pickup and save/load behavior on the first level. If the legacy format cannot support the target detail, evaluate drawing a separate visual model driven by existing game state before committing to a campaign port.
