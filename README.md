@@ -2,18 +2,11 @@
 
 Unofficial visual and compatibility project for the single-player campaign of Will Rock 1.2 on Windows 10 and 11.
 
-**Status — planning.** This repository contains the project layout only. No playable build or graphics patch is available yet.
+**Status — first scene tested on Windows 11.** See [renderer tests](docs/renderer-tests.md) for the 1080p configuration, optional depth probe and limitations. No game files or third-party binaries are included.
 
 ## Design goals
 
 Preserve the campaign, scripts, enemy behavior, weapon balance, movement, collision, saves and original audio. Improve rendering, materials, lighting, effects and widescreen UI while keeping enemies and pickups readable. Multiplayer and co-op are outside the scope.
-
-## First milestone
-
-1. Record the original version, graphics API and baseline behavior using a separate local installation.
-2. Check startup, video playback, input, saves and a level transition at 1920×1080.
-3. Compare a dgVoodoo2 and ReShade setup with a separate RTX Remix compatibility test. Neither route is verified yet.
-4. Compare the same camera positions, frame times, VRAM use and gameplay timing before choosing a renderer. Repeat on both target operating systems.
 
 ## Repository layout
 
