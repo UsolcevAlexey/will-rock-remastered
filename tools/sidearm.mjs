@@ -1,6 +1,7 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+import {fit} from './sidearm-fit.mjs';
 import {join} from 'node:path';
 
 const [game, out, mode='aegis'] = process.argv.slice(2);
@@ -85,11 +86,10 @@ function installMesh(name,triangles) {
   for(const [color,...verts] of triangles) {
     const [vi,ti,end]=original.map(c=>({...c,bytes:Buffer.from(c.bytes)}));
     for(let i=0;i<3;i++) {
-      const [x,y,z]=verts[i];
       const key=verts[i].map(q=>Math.round(q*100000)).join(',');
       if(!indices.has(key)) {
         indices.set(key,indices.size);
-        points.push(local(name,[1.84+z*13.4,5.86+y*12.1,11.8-x*14]));
+        points.push(local(name,fit(verts[i])));
       }
       vi.bytes.writeUInt16LE(indices.get(key),2*i);
       ti.bytes.writeUInt16LE(color*3+i,4+2*i);
@@ -120,6 +120,17 @@ function installMesh(name,triangles) {
 
 const palette=[0x495567,0x8995a2,0x11151c,0xc38b44,0x394765,0x723824,0xa65730,0xf6cb77,0xafffe9];
 function convert() {
+  // Compare against the native markers in their own spaces. Each reference
+  // moves with its marker's parent even as the slide recoils.
+  for(const [marker,parent,reference] of [
+    ['tip','obj19',[-1.23,.477,0]],       // muzzle face center
+    ['shell_source','obj15',[.14,.669,0]] // top of the port
+  ]) {
+    assert.equal(nodes.get(marker).parent,parent);
+    const offset=local(marker,fit(reference));
+    // Regression bounds in each marker's own units for this template.
+    assert(Math.hypot(...offset) < (marker==='tip' ? .001 : .075), marker+' fit drift');
+  }
   const b=readFileSync(new URL('../build/legacy.glb',import.meta.url));
   // Only accept the tested non-indexed, transform-baked export.
   assert.equal(sha(b),'a530dacfc64d030d283edd15e12feb115b8c792b02cd6c540258052cf2263006');

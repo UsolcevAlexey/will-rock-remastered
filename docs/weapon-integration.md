@@ -14,7 +14,7 @@ Tested at 1920×1080 with dgVoodoo2 on D3D11 in a disposable copy. The converter
 | Reduced export, 5,672 triangles | Aegis appeared in the player's hands. Switched weapons, quickloaded a pistol save, fired and reloaded without another crash. |
 | Restored pair | Hashes matched and the original pistol returned on a fresh level start. |
 
-The five replacement meshes reuse the original transforms and anchors. UVs sample flat BC1 color swatches. The studio surface detail is absent. Check grip intersections, muzzle alignment and animation timing in #15. The separate clip shares the texture and may look wrong. Pickup behavior and later levels remain untested.
+The five replacement meshes reuse the original transforms and anchors. UVs sample flat BC1 color swatches. The studio surface detail is absent. See the fit check below. Exact animation timing remains unmeasured. The separate clip shares the texture and may look wrong. Pickup behavior and later levels remain untested.
 
 ## Reproduce locally
 
@@ -57,3 +57,16 @@ The 354,313-byte weapon template uses little-endian section IDs and absolute end
 | Arm_Left2_nospec | 440 | 865 | Right arm branch |
 
 The five non-arm meshes total 402 positions and 598 triangles. These are observed counts, not engine limits. The hierarchy suggests separate muzzle and ejection anchors. Their runtime roles, transforms and units still need confirmation. The same template contains the strings `PREPARE_TO_SHOOT`, `SHOOT`, `RECHARGE`, `FORCE_RECHARGE` and `TAKE_OFF`.
+
+## First-person fit (#15)
+
+At the same 1920×1080 temple viewpoint the #14 grip obscured the curled fingers. The original showed them around the left outline. The new conversion narrows the lower grip, shifts it into the palm and lowers the rear sight. The hand mesh, camera and animation tracks are unchanged.
+
+| Approximate screen measurement in pixels | Stock | #14 | #15 |
+| --- | ---: | ---: | ---: |
+| Front sight top from screen top | 590 | 585 | 591 |
+| Left edge of grip panel near row 950 | 1274 | 1230 | 1277 |
+
+Idle motion can shift these readings by several pixels. At recoil the fingers remained visible and a casing appeared above and to the right. The shot frame catches the casing in flight, too late to measure the exact flash origin or emission time.
+
+The converter checks the muzzle face against tip on obj19 and the top of the port against shell_source on obj15. In null97 space the native targets are approximately (1.76, 11.51, 28.96) and (2.04, 12.98, 9.47). Each reference stays on its own animated parent. Local distance checks guard against drift in the fitted geometry. The original event markers still drive the game. These checks cover the fixed export and do not guarantee clearance in every animation.
