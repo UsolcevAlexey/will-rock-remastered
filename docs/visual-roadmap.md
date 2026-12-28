@@ -16,6 +16,6 @@ Preserve the shipped visual identity throughout the campaign. Match silhouettes,
 
 ## Engine decision
 
-Use the original runtime for current tests. The #14 and #15 studies demonstrated reversible mesh replacement. Prefer the stock mesh when it already matches the visual target.
+Target Unreal Engine 5 for the new single-player build. Keep the original runtime for reference captures and timing checks. See #32 for setup, #33 for the C++ project, #34 for import, #35 for movement, #36 for combat, #37 for saves and #38 for the level-one gate. The #14 and #15 studies demonstrated reversible mesh replacement. Prefer the stock mesh when it already matches the visual target.
 
 A replacement is ready for gameplay review only when its visual changes can be toggled or rolled back and tested against the reference. Record discrepancies explicitly.
