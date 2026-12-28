@@ -13,6 +13,13 @@ if (!$EngineRoot) {
             Where-Object AppName -Like 'UE_5.*' | Select-Object -First 1 -ExpandProperty InstallLocation
     }
 }
+if (!$EngineRoot) {
+    $items = "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item"
+    $EngineRoot = Get-ChildItem $items -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json } |
+        Where-Object { $_.AppName -like 'UE_5.*' -and !$_.bIsIncompleteInstall } |
+        Select-Object -First 1 -ExpandProperty InstallLocation
+}
 $checks = [ordered]@{
     'Blender' = $blender.FullName
     'C++ tools' = $vs
