@@ -30,3 +30,16 @@ build/
 *.dmp
 *.log
 !/assets-src/
+
+# Public UE source only. Maps, imported art and build products stay local.
+!/engine/
+/engine/*
+!/engine/WillRock/
+/engine/WillRock/*
+!/engine/WillRock/WillRock.uproject
+!/engine/WillRock/Config/
+!/engine/WillRock/Source/
+/engine/WillRock/Config/*
+!/engine/WillRock/Config/DefaultEngine.ini
+!/engine/WillRock/Config/DefaultGame.ini
+!/engine/WillRock/Play.cmd
