@@ -4,22 +4,39 @@ Unofficial visual and compatibility project for the single-player campaign of Wi
 
 **Status — first scene tested on Windows 11.** See [renderer tests](docs/renderer-tests.md) for the 1080p configuration, optional depth probe and limitations. No game files or third-party binaries are included.
 
-## Temple Light 0.1
+## Temple Light 0.2
 
 This optional ReShade pass adds warm highlights, cool shadows, local contrast and a light distance haze. It uses the original geometry and textures. The first outdoor temple is the only scene tested.
 
 1. Prepare the separate [D3D11 test copy](docs/renderer-tests.md) with the optional ReShade setup. Leave Probe disabled.
-2. Copy [TempleLight.fx](shaders/TempleLight.fx) and [Temple.ini](configs/Temple.ini) into bin. Include that folder in the ReShade effect search path.
+2. Copy [TempleLight.fx](shaders/TempleLight.fx) and [Temple02.ini](configs/Temple02.ini) into bin. Include that folder in the ReShade effect search path.
 3. With the game closed, set the existing GENERAL section of ReShade.ini to use the preset below. Launch from bin and check ReShade.log for successful compilation.
 
 ~~~ini
 [GENERAL]
-PresetPath=.\Temple.ini
+PresetPath=.\Temple02.ini
 ~~~
 
 Strength controls the whole pass. Detail adjusts local contrast and Haze controls the distant tint. To reproduce the reference view, select a separate preset containing only `Techniques=` and restart. Compare at the first outdoor spawn without moving.
 
 The pass skips pixels with zero or maximum depth, including much of the HUD in this scene. A missing depth buffer can leave the view unchanged. The effect may also skip world pixels behind transparent HUD panels. Video startup remains unreliable on this setup. Keep original files and saves separate.
+
+The 0.2 preset adds three controls. Contact darkens small depth concavities, SoftLight warms shaded areas near bright surfaces and Smoothing reduces stair steps on contrasting edges. These are screen-space approximations. They cannot account for hidden geometry or off-screen light. For the earlier appearance use [Temple.ini](configs/Temple.ini) with the new controls at zero.
+
+Both 0.2 iterations compiled under ReShade 6.9.1 at 1920×1080. The initial contact filter produced dark bands on sand. The revised filter uses a half-resolution R8 intermediate, a smaller radius and a softer reconstruction. Matched local captures show stronger separation around the rubble and column bases. Verify other scenes for halos and UI artifacts before wider use.
+
+## Texture format experiment
+
+The first outdoor level lists stones_oblom.pct as Texture_20. Its format 12 payload matches the DXT1 mapping in the [Noesis plugin](https://github.com/AlexKimov/saber-file-formats/blob/main/plugins/noesis/fmt_wlr_pct.py). The observed layout contains ten mip levels starting at 512 × 512. This does not identify which individual rocks use the texture.
+
+Run these commands from the repository root with Node.js and a disposable copy under game/. Create the ignored build/ directory first. Output paths must be new.
+
+~~~sh
+node tools/pct-bc1.mjs export game/textures/stones_oblom.pct build/stone.dds
+node tools/pct-bc1.mjs pack game/textures/stones_oblom.pct build/stone-check.pct build/stone.dds
+~~~
+
+The unedited round trip produced identical SHA-256 hashes. The packer accepts only the exact generated DDS header and payload length. It does not generate mipmaps. Edited textures have not been tested in game. Keep DDS and PCT files local.
 
 ## Design goals
 
