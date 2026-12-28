@@ -29,3 +29,4 @@ build/
 *.sav
 *.dmp
 *.log
+!/assets-src/
