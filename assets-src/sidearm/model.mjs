@@ -5,6 +5,7 @@ import { mergeGeometries } from '../../build/deps/node_modules/three/examples/js
 import { writeFile } from 'node:fs/promises';
 
 // Visual study in arbitrary scene units. Positive Y up, negative X forward.
+const legacy = process.argv.includes('--legacy');
 const root = new T.Group();
 root.name = 'Aegis';
 function group(name, parent=root, x=0, y=0, z=0) {
@@ -37,7 +38,7 @@ function put(parent, geo, material, x=0,y=0,z=0,rx=0,ry=0,rz=0){
   parts.get(key).geos.push(geo);
 }
 function box(g,m,x,y,z,w,h,d,r=.005,a=0){
-  const geom=r ? new RoundedBoxGeometry(w,h,d,1,r) : new T.BoxGeometry(w,h,d);
+  const geom=r && (!legacy || w>1.5) ? new RoundedBoxGeometry(w,h,d,1,r) : new T.BoxGeometry(w,h,d);
   put(g,geom,m,x,y,z,0,0,a);
 }
 function shape(points){
@@ -48,16 +49,17 @@ function shape(points){
 function plate(g,m,pts,depth,z=0,bevel=.004,hole){
   const s=shape(pts);
   if(hole) s.holes.push(shape(hole));
-  const geo=new T.ExtrudeGeometry(s,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3});
+  const geo=new T.ExtrudeGeometry(s,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:legacy?1:3});
   put(g,geo,m,0,0,z-depth/2);
 }
 function disc(g,m,x,y,z,r,d,axial=false){
-  put(g,new T.CylinderGeometry(r,r,d,40),m,x,y,z,axial?0:Math.PI/2,0,axial?Math.PI/2:0);
+  put(g,new T.CylinderGeometry(r,r,d,legacy?12:40),m,x,y,z,axial?0:Math.PI/2,0,axial?Math.PI/2:0);
 }
 function torus(g,m,x,y,z,r,t,axial=false){
-  put(g,new T.TorusGeometry(r,t,8,48),m,x,y,z,0,axial?Math.PI/2:0);
+  put(g,new T.TorusGeometry(r,t,legacy?4:8,legacy?16:48),m,x,y,z,0,axial?Math.PI/2:0);
 }
 function stroke(g,m,pts,r){
+  if(legacy) return;
   const path=new T.CurvePath();
   for(let i=1;i<pts.length;i++)path.add(new T.LineCurve3(new T.Vector3(...pts[i-1]),new T.Vector3(...pts[i])));
   put(g,new T.TubeGeometry(path,pts.length*3,r,6,false),m);
@@ -163,5 +165,5 @@ globalThis.FileReader=class {
   }
 };
 const binary=await new GLTFExporter().parseAsync(root,{binary:true});
-await writeFile(new URL('./sidearm.glb',import.meta.url),new Uint8Array(binary));
+await writeFile(new URL(legacy?'../../build/legacy.glb':'./sidearm.glb',import.meta.url),new Uint8Array(binary));
 console.log(parts.size,'batches,',binary.byteLength,'bytes');
