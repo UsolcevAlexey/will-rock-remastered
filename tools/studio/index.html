@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131313">
+  <title>Sidearm · Will Rock Model Studio</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="studio.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/build/deps/node_modules/three/build/three.module.js",
+        "three/addons/": "/build/deps/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body data-light="bronze">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 46 28" width="46" height="28" aria-hidden="true"><path fill="currentColor" d="M0 2h6l3 14 5-10h4l2 10L25 2h17l4 5-3 8-6 2 5 9h-7l-6-13h7l2-5h-9l-7 18h-6l-2-9-4 9H5z"/></svg>
+      <b>Will Rock</b><span>Model studio</span>
+    </div>
+    <div class="utilities">
+      <button type="button" id="light" title="Change lighting (L)" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+        <span>Bronze</span>
+      </button>
+      <button type="button" id="expand" aria-label="Enter fullscreen" title="Fullscreen" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <div class="caption">
+      <p>Weapon study <span>/</span> 01</p>
+      <h1>Aegis</h1>
+    </div>
+    <div id="viewport" role="region" aria-label="3D model">
+      <p id="status" role="status">Loading the studio…</p>
+    </div>
+    <div id="stats" hidden><span id="triangles"></span> triangles</div>
+  </main>
+  <footer>
+    <span class="tips">Drag to orbit <i>·</i> Scroll to zoom</span>
+    <div class="modes" role="group" aria-label="Camera view">
+      <button type="button" data-view="studio" aria-pressed="true" title="Studio (1)" disabled>Studio</button>
+      <button type="button" data-view="profile" aria-pressed="false" title="Profile (2)" disabled>Profile</button>
+      <button type="button" data-view="first" aria-pressed="false" title="First person (3)" disabled>First person</button>
+    </div>
+    <button type="button" id="reset" aria-label="Reset camera" title="Reset camera (R)" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg>
+      <span>Reset</span>
+    </button>
+  </footer>
+  <script type="module">
+    import('./studio.js').catch(error => {
+      console.error(error);
+      document.querySelector('#status').textContent = 'Could not load the studio. Check WebGL 2, the local server, Three.js and sidearm.glb.';
+    });
+  </script>
+</body>
+</html>

@@ -2,7 +2,22 @@
 
 Unofficial visual and compatibility project for the single-player campaign of Will Rock 1.2 on Windows 10 and 11.
 
-**Status — first scene tested on Windows 11.** See [renderer tests](docs/renderer-tests.md) for the 1080p configuration, optional depth probe and limitations. No game files or third-party binaries are included.
+**Current work — original 3D assets.** The [visual rebuild roadmap](docs/visual-roadmap.md) starts with one first-person weapon. The previous [renderer tests](docs/renderer-tests.md) and Temple Light presets remain available for comparison.
+
+## Aegis sidearm study
+
+[Download the model](assets-src/sidearm/sidearm.glb) or rebuild a standalone interactive viewer. Aegis is a new visual concept with separate frame, slide and magazine groups. Its two attachment markers use provisional coordinates. It has no hands, animation or game integration yet. See the [integration notes](docs/weapon-integration.md).
+
+Run from the repository root with Node.js 24 and npm. The GLB is already included. The second command regenerates it from source.
+
+~~~sh
+npm install --prefix build/deps --no-save --ignore-scripts three@0.170.0
+node assets-src/sidearm/model.mjs
+node tools/studio/pack.mjs
+node --test tests/*.test.mjs
+~~~
+
+Open build/Sidearm.html locally in a WebGL 2 browser. Drag to orbit and scroll to zoom. Keys 1–3 switch views, L changes the light and R resets framing. The file embeds the model, Three.js and its license. It works offline without a server or game installation. The viewer adds procedural grain over the base GLB materials. Other viewers show the base materials only.
 
 ## Temple Light 0.2
 
