@@ -10,7 +10,7 @@ folder = Path(__file__).resolve().parents[1] / ("build/pistol45" if detail else 
 base = "/Game/Reference/PistolDetail" if detail else "/Game/Reference/Pistol"
 if pbr:
     folder = folder.with_name("pistol47")
-    base = "/Game/Reference/PistolPBR"
+    base = "/Game/Reference/PistolPBR4K"
 assets = u.get_editor_subsystem(u.EditorAssetSubsystem)
 tools = u.AssetToolsHelpers.get_asset_tools()
 actors = u.get_editor_subsystem(u.EditorActorSubsystem)

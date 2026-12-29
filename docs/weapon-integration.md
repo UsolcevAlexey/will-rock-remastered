@@ -137,7 +137,7 @@ relief before using it for gameplay.
 ## Body, slide and 4K finish (#47)
 
 Use local copies of the #45 inputs. Keep the generated files in build and
-the dedicated /Game/Reference/PistolPBR package. Use a fresh destination
+the dedicated /Game/Reference/PistolPBR4K package. Use a fresh destination
 for the first import. The editor script reuses existing assets.
 
 ~~~powershell

@@ -8,7 +8,7 @@ if /I "%~1"=="Oblique" set "view=Oblique"
 if /I "%~2"=="Stock" set "texture=Stock"
 if /I "%~2"=="Detail" set "package=PistolDetail"
 if /I "%~2"=="Before" set "package=PistolDetail"
-if /I "%~2"=="Finish" set "package=PistolPBR"
+if /I "%~2"=="Finish" set "package=PistolPBR4K"
 if not "%package%"=="Pistol" (
   set "texture=Detail"
   if /I "%~2"=="Finish" set "texture=Finish"

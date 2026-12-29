@@ -33,7 +33,10 @@ for(let y=0;y<W;y++){
   for(let x=0;x<W;x++){
     const u=(x-1.5)/4,p=y*W+x,q=18+3*p;
     const panel=u>784 && v>665 && u>784+.29*Math.max(0,v-745);
-    const letters=(u>18&&u<272&&v>187&&v<229)||(u>185&&u<523&&v>451&&v<501);
+    // Feather the lettering fields and ignore dark grain between glyphs.
+    const field=(x0,y0,x1,y1)=>clamp(Math.min(u-x0,x1-u,v-y0,y1-v)/3);
+    const letters=Math.max(field(88,190,213,209),field(17,207,272,230),
+                           field(184,451,525,477),field(228,477,405,502));
     const badge=panel&&Math.hypot(Math.max(0,Math.abs(u-878)-33),v-790)<22;
     const grain=noise(), brush=streak*Math.sin(x*.013+y)+noise()*.24;
     const variation=panel?grain*.064:grain*.036+brush*.034;
@@ -44,7 +47,7 @@ for(let y=0;y<W;y++){
       l+=t/3;
       color[q+j]=byte(t*(panel?1.01:1.12)+variation+.016);
     }
-    const cut=letters?clamp((.255-l)*6):0;
+    const cut=letters*clamp((.137-l)*11);
     const ridge=badge?clamp((l-.38)*4):0;
     const knurl=panel&&!badge&&v>725?Math.cos(Math.PI*u/3)*Math.cos(Math.PI*v/5):0;
     height[p]=.17*grain+(panel ? .55*knurl : .085*brush)+.24*l-2.4*cut+1.15*ridge;
