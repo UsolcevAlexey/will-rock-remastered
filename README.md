@@ -4,6 +4,21 @@ Unofficial visual and compatibility project for the single-player campaign of Wi
 
 **Current direction — preserve the original art.** Follow the [visual roadmap](docs/visual-roadmap.md). Keep recognizable shapes, colors, proportions and animation. Refine surface detail using the installed assets as references.
 
+## Unreal Engine 5.9 project
+
+The [Win64 C++ project](engine/WillRock/WillRock.uproject) starts on a local scale test map. This scene uses the engine template and primitives only. It tests scale, lighting and player spawning before the campaign import. The default flying pawn uses WASD and mouse look.
+
+Install UE 5.9 with templates and Visual Studio 2022 with [the C++ components](configs/ue5.vsconfig). From PowerShell in this repository, adjust the engine directory for your installation and run the following with the editor closed.
+
+~~~powershell
+$ue = 'E:\Epic Games\UE_5.9'
+./tools/check-ue5.ps1 -EngineRoot $ue
+./tools/build-ue5.ps1 -EngineRoot $ue -Verify
+& "$ue\Engine\Binaries\Win64\UnrealEditor.exe" (Resolve-Path engine/WillRock/WillRock.uproject).Path
+~~~
+
+The build script compiles both Development targets and generates Content/Maps/ScaleTest.umap on first use. Later builds preserve local edits. To regenerate the map, move your existing copy to a backup location outside Content first. Verification runs the game in a separate editor process with DirectX 12 and checks the map and player possession in build/ue5-logs/Play.log. This is an uncooked smoke test. Keep Content, generated files and installed game data out of Git.
+
 ## Stock pistol restoration (#30)
 
 The first pass uses a repainted 1024×1024 atlas on the unchanged first-person model. Tested in the opening level at 1920×1080. The grip, slide and markings follow the original artwork. Fine lettering is an approximation. The separate clip shares the texture and needs further inspection.
