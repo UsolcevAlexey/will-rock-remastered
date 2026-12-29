@@ -1,9 +1,11 @@
 import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
+import {shade} from './pistol-surface.mjs';
 
 // Bake the local HD artwork and procedural surface detail in atlas space.
 const dir=process.argv[2], src=readFileSync(join(dir,'Restored.bmp'));
+const game=process.argv.includes('--game');
 assert.equal(src.readInt32LE(18),1024);
 assert.equal(src.readInt32LE(22),1024);
 const W=4096, size=W*W, offset=src.readUInt32LE(10);
@@ -55,6 +57,7 @@ for(let y=0;y<W;y++){
     orm[q]=byte(panel ? .025 : .41+.23*l);
     orm[q+1]=byte((panel ? .68 : .49)-.24*l+variation*2+.14*cut);
     orm[q+2]=byte(1-.42*cut);
+    if(game)height[p]=shade(u,v,l,grain,brush,cut,color,orm,q);
   }
 }
 for(let y=0;y<W;y++)for(let x=0;x<W;x++){
@@ -72,5 +75,5 @@ for(const [name,buf] of [['Finish',color],['Finish_N',normal],['Finish_ORM',orm]
   buf.writeUInt16LE(W,14);
   buf[16]=24;
   buf[17]=32;
-  writeFileSync(join(dir,name+'.tga'),buf);
+  writeFileSync(join(dir,(game?name.replace('Finish','Game'):name)+'.tga'),buf);
 }

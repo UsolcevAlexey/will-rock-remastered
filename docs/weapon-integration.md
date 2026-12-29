@@ -174,3 +174,39 @@ In Blender the static study measured 119,948 triangles. Silhouette IoU
 against the stock mesh was 99.88% in profile and 99.86% at an angle.
 The dense mesh and full-resolution preview settings target close-up
 inspection. Review LODs and texture streaming before gameplay use.
+
+## Steel and walnut game variant (#49)
+
+Use the #47 local files and a fresh /Game/Reference/PistolOptimized package.
+The surface pass uses the HD atlas to retain markings and the blue accents.
+It combines directional abrasion, edge wear, stained walnut grain and a
+diamond pattern with separate height and roughness responses. Blender
+reduces each part before joining it into one static mesh with one material.
+
+~~~powershell
+New-Item -ItemType Directory build/pistol49
+Copy-Item build/pistol47/Stock.blend,build/pistol47/Finish.blend,build/pistol47/Restored.bmp,build/pistol47/pistol.json build/pistol49
+node tools/pistol-pbr.mjs build/pistol49 --game
+$blender = 'C:/Program Files/Blender Foundation/Blender 4.5/blender.exe'
+& $blender --background --factory-startup --python-exit-code 1 --python tools/game_blender.py -- build/pistol49
+& $blender --background --factory-startup --python-exit-code 1 --python tools/check_pistol_outline.py -- --game build/pistol49
+$env:WR_GAME_DIR = 'build/pistol49'
+node --test tests/pistol-pbr.test.mjs
+$scriptPath = (Resolve-Path tools/stock_ue.py).Path.Replace('\','/')
+try {
+    $env:WR_PISTOL_DETAIL = 'GAME'
+    & 'E:/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' (Resolve-Path engine/WillRock/WillRock.uproject).Path -unattended -NoLiveCoding -d3d12 -RenderOffscreen "-ExecutePythonScript=$scriptPath"
+} finally {
+    Remove-Item Env:WR_PISTOL_DETAIL
+}
+.\tools\preview-stock.cmd Side Game
+~~~
+
+Compare Finish and Game with Side, Grip, Mark or Oblique. Game retains
+4096-square masters and uses resident 2048-square maps with mip chains
+to avoid blurred startup frames. Global streaming stays enabled.
+The local base mesh has 14,860 Blender triangles vs 119,948 in Finish.
+The two stock silhouette IoUs were 99.88% and 99.86%. UE generated three
+LODs with 14,123 / 7,321 / 2,338 vertices and screen thresholds 0.32 and
+0.12. This is a static asset test. Campaign performance, rigging and
+first-person animation are outside these measurements.
