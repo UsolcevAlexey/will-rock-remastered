@@ -48,6 +48,14 @@ void AWRRangePlayer::BeginPlay()
 {
     Super::BeginPlay();
     bReel = FParse::Param(FCommandLine::Get(),TEXT("WRGameplayReel"));
+    if (GetWorld()->GetMapName().EndsWith(TEXT("OutdoorStart")))
+    {
+        // Calibrated against a two-second forward run from start_pos.
+        GetCharacterMovement()->MaxWalkSpeed = 1045;
+        Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
+        Camera->PostProcessSettings.AutoExposureBias = -0.6f;
+        bOutdoorReplay = FParse::Param(FCommandLine::Get(),TEXT("WROutdoorReplay"));
+    }
     Arms->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Reference/FP53/SK_FP.SK_FP")));
     Arms->SetAnimationMode(EAnimationMode::AnimationSingleNode);
     Arms->AddTickPrerequisiteActor(this);
@@ -114,7 +122,20 @@ void AWRRangePlayer::Tick(float Dt)
     bool bJump = PC->WasInputKeyJustPressed(EKeys::SpaceBar);
     bool bShoot = PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
     bool bReload = PC->WasInputKeyJustPressed(EKeys::R);
-    if (bReel)
+    if (bOutdoorReplay)
+    {
+        Forward = Frame>=45 && Frame<105 ? 1 : 0;
+        Aim = FRotator::ZeroRotator;
+        Right = 0;
+        bJump = bShoot = bReload = false;
+        if (Frame>=0 && Frame<240)
+        {
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Outdoor%04d.png"),Frame),false,false);
+            if (Frame%30==0 || Frame==239)
+                UE_LOG(LogTemp,Display,TEXT("WR outdoor frame=%d %s grounded=%d"),Frame,*GetActorLocation().ToString(),int32(GetCharacterMovement()->IsMovingOnGround()));
+        }
+    }
+    else if (bReel)
     {
         // Replay substitutes inputs only. Physics, weapon state and traces stay live.
         Forward = Frame>=12 && Frame<42 ? 1 : Frame>=185 && Frame<209 ? -1 : 0;

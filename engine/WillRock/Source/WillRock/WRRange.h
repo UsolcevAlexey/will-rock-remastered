@@ -45,6 +45,7 @@ private:
     float Phase = 0;
     float SinceShot = 10;
     bool bReel = false;
+    bool bOutdoorReplay = false;
     bool bHit = false;
     bool bPendingReload = false;
     FVector Impact = FVector::ZeroVector;
