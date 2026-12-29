@@ -98,3 +98,38 @@ UE (Z,X,Y), with one cm per unit for comparison only. UE checks both bounds
 and the position and orientation of tip and shell_source. Sockets use unit
 scale. Hands, animation, physical calibration and player integration remain
 separate work.
+
+## Detail study (#45)
+
+Start with the local #34 assets and a new build/pistol45 directory.
+The Blender script uses the existing UVs and the #30 atlas layout.
+It bevels the metal and grip edges, splits the panel faces for shallow
+relief, and exports Steel and Grip slots with weighted normals. The UE
+materials use separate metallic and roughness values for the same HD art.
+Use an empty /Game/Reference/PistolDetail package on first import.
+
+~~~powershell
+New-Item -ItemType Directory build/pistol45
+Copy-Item build/pistol34/Stock.blend,build/pistol34/Restored.bmp,build/pistol34/pistol.json build/pistol45
+Copy-Item build/pistol45/Restored.bmp build/pistol45/Detail.bmp
+$blender = 'C:/Program Files/Blender Foundation/Blender 4.5/blender.exe'
+& $blender --background --factory-startup --python-exit-code 1 --python tools/detail_blender.py -- build/pistol45
+& $blender --background --factory-startup --python-exit-code 1 --python tools/check_pistol_outline.py -- build/pistol45
+$scriptPath = (Resolve-Path tools/stock_ue.py).Path.Replace('\','/')
+$env:WR_PISTOL_DETAIL = '1'
+try {
+    & 'E:/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' (Resolve-Path engine/WillRock/WillRock.uproject).Path -unattended -NoLiveCoding -d3d12 -RenderOffscreen "-ExecutePythonScript=$scriptPath"
+} finally {
+    Remove-Item Env:WR_PISTOL_DETAIL
+}
+.\tools\preview-stock.cmd Side Before
+.\tools\preview-stock.cmd Side Detail
+~~~
+
+Side, Oblique and Grip each have matching Before and Detail levels with
+a fourth fill light in both. The outline test casts rays against both
+Blender meshes at 1600 x 900 pixel centers for the first two views. The
+local build measured 99.71% and 99.73% intersection over union. This
+compares projected geometry only. The detailed static study has 73,703
+triangles before UE import. Most are on the grip. Optimize or bake the
+relief before using it for gameplay.
