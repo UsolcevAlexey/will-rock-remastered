@@ -64,3 +64,26 @@ The encoder verifies matching gameplay positions and frame counts. It
 exports screenshots/63-materials.mp4 and five paired PNG frames. The first
 eight seconds show the spawn route. The remaining shots inspect rock,
 plinth, temple and sculpture under matched lighting.
+
+## Optional streaming profile
+
+Run tools/play-streaming.cmd to test the same map with demand-based texture
+loading. The full-load launcher remains the default. The profile updates
+streaming decisions every frame, allows 128 MiB of temporary loading memory
+and requests a 1.5 boost. It may add CPU work and temporary memory pressure.
+
+After building, run these commands from the checkout root with UE closed.
+
+```powershell
+./tools/check-materials.ps1
+& "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe" --background --factory-startup --python-exit-code 1 --python tools/compare_materials.py
+```
+
+Open tools/compare-materials.html to scrub six paired frames. See
+build/residency65/comparison.csv for sampled resident mip sizes for project
+2D textures and the 93 Material63 maps. These estimates exclude driver
+allocation overhead, buffers and temporary data. The test is a fixed-step
+1080p replay with captures, unsuitable for FPS or total VRAM estimates.
+The first sample can include ongoing loads. RGB columns report absolute
+channel differences in encoded PNG values from 0 to 255. Temporal lighting
+and anti-aliasing can also change the differences between runs.
