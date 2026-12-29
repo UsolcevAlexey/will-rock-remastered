@@ -49,6 +49,7 @@ void AWRRangePlayer::BeginPlay()
     Super::BeginPlay();
     bReel = FParse::Param(FCommandLine::Get(),TEXT("WRGameplayReel"));
     const bool bArt = GetWorld()->GetMapName().EndsWith(TEXT("OutdoorArt"));
+    bDetailTour = bArt && FParse::Param(FCommandLine::Get(),TEXT("WRDetailTour"));
     if (bArt || GetWorld()->GetMapName().EndsWith(TEXT("OutdoorStart")))
     {
         // Calibrated against a two-second forward run from start_pos.
@@ -136,6 +137,31 @@ void AWRRangePlayer::Tick(float Dt)
     bool bJump = PC->WasInputKeyJustPressed(EKeys::SpaceBar);
     bool bShoot = PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
     bool bReload = PC->WasInputKeyJustPressed(EKeys::R);
+    const bool bSculpt = GetWorld()->GetPackage()->GetName().Contains(TEXT("/Sculpt61/"));
+    if (bDetailTour)
+    {
+        // Equal camera tracks for both maps, including a short settling interval per cut.
+        struct FShot { FVector From, To, Focus; float Fov; };
+        static const FShot Views[] = {
+            {{1040,-310,102},{1330,-440,70},{2070,-1120,-130},58},
+            {{2240,-164,70},{2300,80,80},{2880,38,2},65},
+            {{7700,180,2060},{8050,570,2200},{11000,880,3190},60},
+            {{9770,2190,1870},{9860,2640,1940},{11010,2700,1930},42}
+        };
+        const int32 Index = FMath::Clamp(Frame/72,0,3);
+        const int32 Local = Frame-Index*72-12;
+        const FShot& View = Views[Index];
+        const FVector Pos = FMath::Lerp(View.From,View.To,FMath::Clamp(Local/59.,0.,1.));
+        Arms->SetVisibility(false);
+        Camera->bUsePawnControlRotation = false;
+        Camera->SetAbsolute(true,true,false);
+        Camera->SetWorldLocationAndRotation(Pos,(View.Focus-Pos).Rotation());
+        Camera->SetFieldOfView(View.Fov);
+        if (Local>=0 && Local<60)
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Tour%d_%04d.png"),bSculpt?61:59,Index*60+Local),false,false);
+        ++Frame;
+        return;
+    }
     if (bOutdoorReplay)
     {
         Forward = Frame>=45 && Frame<105 ? 1 : 0;
@@ -146,7 +172,8 @@ void AWRRangePlayer::Tick(float Dt)
         {
             const bool bArt = GetWorld()->GetMapName().EndsWith(TEXT("OutdoorArt"));
             if (bArt && Frame==60) PC->ConsoleCommand(TEXT("r.LumenScene.DumpStats 1"));
-            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s%04d.png"),bArt ? TEXT("Art") : TEXT("Outdoor"),Frame),false,false);
+            const TCHAR* Prefix = bSculpt ? TEXT("Sculpt") : bArt ? TEXT("Art") : TEXT("Outdoor");
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s%04d.png"),Prefix,Frame),false,false);
             if (Frame%30==0 || Frame==239)
                 UE_LOG(LogTemp,Display,TEXT("WR outdoor frame=%d %s grounded=%d"),Frame,*GetActorLocation().ToString(),int32(GetCharacterMovement()->IsMovingOnGround()));
         }
@@ -209,7 +236,7 @@ void AWRRangeHUD::DrawHUD()
 {
     Super::DrawHUD();
     const auto* P = Cast<AWRRangePlayer>(GetOwningPawn());
-    if (!P || !Canvas) return;
+    if (!P || !Canvas || P->bDetailTour) return;
     const float X = Canvas->SizeX*.5f, Y = Canvas->SizeY*.5f, S = Y/540;
     const FLinearColor Gold(1,.68f,.18f);
     const float Age = P->SinceShot;

@@ -1,17 +1,24 @@
 """Import local art assets into a separate UE map. Keep the #57 collision."""
 from pathlib import Path
 import unreal as u
+import os
 
-folder = Path(__file__).resolve().parents[1]/"build/art59"
-base = "/Game/Art59"
+refine = os.getenv("WR_SCULPT")=="1"
+folder = Path(__file__).resolve().parents[1]/("build/sculpt61" if refine else "build/art59")
+base = "/Game/Sculpt61" if refine else "/Game/Art59"
 assets = u.get_editor_subsystem(u.EditorAssetSubsystem)
 tools = u.AssetToolsHelpers.get_asset_tools()
 actors = u.get_editor_subsystem(u.EditorActorSubsystem)
 levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
 lib = u.MaterialEditingLibrary
 names = ["Architecture","Sand","Cliffs","Relief","Fragments","Columns"]
-files = [folder/(n+".fbx") for n in names]+sorted(folder.glob("*.tga"))
-assert len(files)==45 and all(p.exists() for p in files)
+if refine:
+    names.remove("Sand")
+    names.extend(["Figures","Capitals","Moulding"])
+files = [folder/(n+".fbx") for n in names]
+if not refine:
+    files += sorted(folder.glob("*.tga"))
+assert len(files)==(8 if refine else 45) and all(p.exists() for p in files)
 tasks = []
 for file in files:
     if assets.does_asset_exist(base+"/"+file.stem):
@@ -59,16 +66,19 @@ def material(name):
     return mat
 
 
-meshes = []
+meshes = [assets.load_asset("/Game/Art59/Sand")] if refine else []
 for name in names:
     mesh = assets.load_asset(base+"/"+name)
     for i,slot in enumerate(mesh.get_editor_property("static_materials")):
         key = str(slot.get_editor_property("material_slot_name"))[2:]
-        mat = material(key)
+        if refine:
+            mat = assets.load_asset("/Game/Art59/M_"+key)
+        else:
+            mat = material(key)
+            mat.set_editor_property("used_with_nanite",True)
+            lib.recompile_material(mat)
+            assets.save_loaded_asset(mat,False)
         assert mat,key
-        mat.set_editor_property("used_with_nanite",True)
-        lib.recompile_material(mat)
-        assets.save_loaded_asset(mat,False)
         mesh.set_material(i,mat)
     assets.save_loaded_asset(mesh,False)
     u.log("WR art "+name+" Nanite "+str(mesh.get_editor_property("nanite_settings").get_editor_property("enabled")))
