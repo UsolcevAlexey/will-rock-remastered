@@ -1,4 +1,5 @@
 #include "WRRange.h"
+#include "WRCanyonAir.h"
 #include "Engine/Texture2D.h"
 #include "UObject/UObjectIterator.h"
 #include "Animation/AnimSequence.h"
@@ -91,6 +92,12 @@ void AWRRangePlayer::BeginPlay()
     Shot = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_shoot.wpn_colt_shoot"));
     Reload = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_recharge.wpn_colt_recharge"));
     PlayClip(Idle);
+    if (GetWorld()->GetPackage()->GetName().Contains(TEXT("/Material63/")) && FParse::Param(FCommandLine::Get(),TEXT("WRAir")))
+    {
+        Air = NewObject<UWRCanyonAir>(this);
+        Air->RegisterComponent();
+        Air->Initialize();
+    }
     if (auto* PC = Cast<APlayerController>(Controller)) PC->SetInputMode(FInputModeGameOnly());
 }
 
@@ -160,11 +167,13 @@ void AWRRangePlayer::Tick(float Dt)
         Camera->SetAbsolute(true,true,false);
         Camera->SetWorldLocationAndRotation(Pos,(View.Focus-Pos).Rotation());
         Camera->SetFieldOfView(View.Fov);
+        if (Air) Air->Advance(Dt,Frame,Pos,false);
         if (Local>=0 && Local<60)
-            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Tour%d_%04d.png"),bRestored ? 63 : bSculpt ? 61 : 59,Index*60+Local),false,false);
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Tour%d_%04d.png"),Air ? 67 : bRestored ? 63 : bSculpt ? 61 : 59,Index*60+Local),false,false);
         ++Frame;
         return;
     }
+    if (Air) Air->Advance(Dt,Frame,Camera->GetComponentLocation(),GetCharacterMovement()->IsMovingOnGround());
     if (bOutdoorReplay)
     {
         Forward = Frame>=45 && Frame<105 ? 1 : 0;
@@ -175,7 +184,7 @@ void AWRRangePlayer::Tick(float Dt)
         {
             const bool bArt = GetWorld()->GetMapName().EndsWith(TEXT("OutdoorArt"));
             if (bArt && Frame==60) PC->ConsoleCommand(TEXT("r.LumenScene.DumpStats 1"));
-            const TCHAR* Prefix = bRestored ? TEXT("Restored") : bSculpt ? TEXT("Sculpt") : bArt ? TEXT("Art") : TEXT("Outdoor");
+            const TCHAR* Prefix = Air ? TEXT("Air") : bRestored ? TEXT("Restored") : bSculpt ? TEXT("Sculpt") : bArt ? TEXT("Art") : TEXT("Outdoor");
             if (bRestored && FParse::Param(FCommandLine::Get(),TEXT("WRTextureCheck")))
             {
                 if (Frame==0 || Frame==42 || Frame==82 || Frame==120 || Frame==155 || Frame==239)
