@@ -2,7 +2,9 @@
 from pathlib import Path
 import unreal as u
 import os
+import json
 
+restore = os.getenv("WR_RESTORE")=="1"
 refine = os.getenv("WR_SCULPT")=="1"
 folder = Path(__file__).resolve().parents[1]/("build/sculpt61" if refine else "build/art59")
 base = "/Game/Sculpt61" if refine else "/Game/Art59"
@@ -11,14 +13,23 @@ tools = u.AssetToolsHelpers.get_asset_tools()
 actors = u.get_editor_subsystem(u.EditorActorSubsystem)
 levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
 lib = u.MaterialEditingLibrary
-names = ["Architecture","Sand","Cliffs","Relief","Fragments","Columns"]
-if refine:
-    names.remove("Sand")
-    names.extend(["Figures","Capitals","Moulding"])
-files = [folder/(n+".fbx") for n in names]
-if not refine:
-    files += sorted(folder.glob("*.tga"))
-assert len(files)==(8 if refine else 45) and all(p.exists() for p in files)
+if restore:
+    folder = folder.with_name("material63")
+    base = "/Game/Material63"
+    palette = json.loads((folder/"palette.json").read_text())
+    keys = {entry["name"] for entry in palette}
+    names = []
+    files = [folder/(prefix+"_"+k+".tga") for k in sorted(keys) for prefix in "CNR"]
+    assert keys and all(p.exists() for p in files)
+else:
+    names = ["Architecture","Sand","Cliffs","Relief","Fragments","Columns"]
+    if refine:
+        names.remove("Sand")
+        names.extend(["Figures","Capitals","Moulding"])
+    files = [folder/(n+".fbx") for n in names]
+    if not refine:
+        files += sorted(folder.glob("*.tga"))
+    assert len(files)==(8 if refine else 45) and all(p.exists() for p in files)
 tasks = []
 for file in files:
     if assets.does_asset_exist(base+"/"+file.stem):
@@ -84,7 +95,38 @@ for name in names:
     u.log("WR art "+name+" Nanite "+str(mesh.get_editor_property("nanite_settings").get_editor_property("enabled")))
     meshes.append(mesh)
 path = base+"/OutdoorArt"
-if not assets.does_asset_exist(path):
+if restore:
+    # Override the components in a local copy, preserving all source mesh slots.
+    materials = {}
+    for key in sorted(keys):
+        assert assets.does_asset_exist(base+"/C_"+key)
+        mat = material(key)
+        mat.set_editor_property("used_with_nanite",True)
+        lib.recompile_material(mat)
+        assets.save_loaded_asset(mat,False)
+        materials[key] = mat
+    if assets.does_asset_exist(path):
+        assert levels.load_level(path)
+    else:
+        assert levels.new_level_from_template(path,"/Game/Sculpt61/OutdoorArt")
+    applied = set()
+    for actor in actors.get_all_level_actors():
+        if not isinstance(actor,u.StaticMeshActor):
+            continue
+        comp = actor.static_mesh_component
+        mesh = comp.get_editor_property("static_mesh")
+        if not mesh or mesh.get_path_name().startswith("/Game/Outdoor57/"):
+            continue
+        for i,slot in enumerate(mesh.get_editor_property("static_materials")):
+            key = str(slot.get_editor_property("material_slot_name"))[2:]
+            if key in materials:
+                comp.set_material(i,materials[key])
+                assert comp.get_material(i)==materials[key]
+                applied.add(key)
+    assert applied==keys,sorted(keys-applied)
+    assert levels.save_current_level()
+    u.log("WR art restored "+str(len(applied))+" material sets")
+elif not assets.does_asset_exist(path):
     assert levels.new_level_from_template(path,"/Engine/Maps/Templates/Template_Default")
     for actor in actors.get_all_level_actors():
         if isinstance(actor,(u.PlayerStart,u.StaticMeshActor)):
