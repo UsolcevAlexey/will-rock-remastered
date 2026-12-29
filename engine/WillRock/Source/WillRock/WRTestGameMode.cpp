@@ -51,10 +51,11 @@ void AWRTestGameMode::StartPlay()
         Arms = It->GetSkeletalMeshComponent();
         break;
     }
-    if (!Arms) return;
+    if (!Arms || !Arms->GetSkeletalMeshAsset()) return;
+    const FString Folder = FPaths::GetPath(Arms->GetSkeletalMeshAsset()->GetPathName());
     for (const auto& Clip : Preview)
     {
-        FString Path = FString::Printf(TEXT("/Game/Reference/FP51/SK_FPArmature_%s.SK_FPArmature_%s"), Clip.Name, Clip.Name);
+        FString Path = FString::Printf(TEXT("%s/SK_FPArmature_%s.SK_FPArmature_%s"), *Folder, Clip.Name, Clip.Name);
         UAnimSequence* Seq = LoadObject<UAnimSequence>(nullptr, *Path);
         if (!Seq || Seq->GetSkeleton() != Arms->GetSkeletalMeshAsset()->GetSkeleton()) return;
         Clips.Add(Seq);
@@ -85,7 +86,8 @@ void AWRTestGameMode::Tick(float DeltaSeconds)
                 Elapsed = Frame / 30.f;
                 if (CaptureFrame >= 0)
                 {
-                    FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Arms%04d.png"), CaptureFrame), false, false);
+                    const bool bDetail = GetWorld()->GetPackage()->GetName().Contains(TEXT("/FP53/"));
+                    FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s%04d.png"), bDetail ? TEXT("Hands") : TEXT("Arms"), CaptureFrame), false, false);
                 }
                 break;
             }

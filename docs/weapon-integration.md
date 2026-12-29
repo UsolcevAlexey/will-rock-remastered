@@ -255,3 +255,36 @@ Arms0000.png through Arms0272.png in Saved/Screenshots/WindowsEditor.
 Use a fresh capture directory or back up any earlier frames and MP4.
 Run Blender in background with --python tools/arms_reel.py to encode
 screenshots/51-first-person.mp4.
+
+## First-person surface pass (#53)
+
+Use the #51 files, the #49 material and a fresh FP53 package. Rebuild
+the editor with tools/build-ue5.ps1 so the player looks up sequences
+beside the selected mesh. From the repository root run
+
+~~~powershell
+New-Item -ItemType Directory build/pistol53
+Copy-Item build/pistol51/Arm.dds,build/pistol51/arms.json,build/pistol51/Parts.blend build/pistol53
+node tools/arms-surface.mjs build/pistol53
+$blender = 'C:/Program Files/Blender Foundation/Blender 4.5/blender.exe'
+& $blender --background --factory-startup --python-exit-code 1 --python tools/arms_blender.py -- --detail build/pistol53
+& $blender --background --factory-startup --python-exit-code 1 --python tools/check_arms.py -- build
+$scriptPath = (Resolve-Path tools/arms_ue.py).Path.Replace('\','/')
+try {
+    $env:WR_HANDS_DETAIL = '1'
+    & 'E:/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' (Resolve-Path engine/WillRock/WillRock.uproject).Path -unattended -NoLiveCoding -d3d12 -RenderOffscreen "-ExecutePythonScript=$scriptPath"
+} finally {
+    Remove-Item Env:WR_HANDS_DETAIL
+}
+.\tools\preview-arms.cmd detail
+~~~
+
+The new arm surfaces use bounded Catmull-Clark smoothing, sleeve folds,
+up to four normalized bone influences and 2048-square color, tangent
+normal and packed occlusion/roughness maps. The pattern follows the
+original Arm01 atlas. The two arms have 41,496 triangles combined. The
+Blender check compares all eight actions, including key times and values.
+It does not prove that the surfaces never intersect. Use the #51 capture
+procedure with /Game/Reference/FP53/View_IDLE and pass -- --detail to
+arms_reel.py. The new capture uses Hands0000.png through Hands0272.png.
+Keep both reels and all derived assets local.
