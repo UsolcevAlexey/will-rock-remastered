@@ -22,7 +22,7 @@ function parse(b,start=0,limit=b.length) {
 }
 const child=(n,id)=>n.children.find(c=>c.id===id);
 const count=n=>n.bytes.readUInt32LE(0);
-export function readTemplate(tpl) {
+export function readTemplate(tpl,expectedNodes=88) {
   const tree=parse(tpl);
   const nodes=new Map();
   function collect(n,parent) {
@@ -31,7 +31,7 @@ export function readTemplate(tpl) {
     for(const c of n.children) if(c.id===240) collect(c,name);
   }
   collect(child(tree,240));
-  assert.equal(nodes.size,88);
+  if(expectedNodes) assert.equal(nodes.size,expectedNodes);
   function serialize(root) {
     const pieces=[];
     let cursor=0;
