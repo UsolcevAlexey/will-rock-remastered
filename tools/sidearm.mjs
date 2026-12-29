@@ -1,6 +1,7 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+import {readTemplate} from './weapon-template.mjs';
 import {fit} from './sidearm-fit.mjs';
 import {join} from 'node:path';
 
@@ -13,53 +14,7 @@ const sha = data => createHash('sha256').update(data).digest('hex');
 assert.equal(sha(tpl),'f3370c3c4cfb2e731218befdf234fe0f28cb183f9e0f097676d5bd8d474b4ea6');
 assert.equal(sha(pct),'b723251fc65f175aaa38dab757172a028f421e746fd00495122d9254102ec793');
 
-// A section points to its absolute end in the file, including animation
-// records after the model. Containers may have a four-byte count prefix.
-const prefix = new Map([
-  ...[740,240,263,753].map(id=>[id,0]),
-  ...[341,262,243,265,260,267,750,744,745,742,761].map(id=>[id,4])
-]);
-function parse(b,start=0,limit=b.length) {
-  const id=b.readUInt16LE(start), end=b.readUInt32LE(start+2);
-  assert(end<=limit && end>=start+6);
-  const children=[];
-  let p=start+6;
-  if(prefix.has(id)) {
-    p+=prefix.get(id);
-    for(let i=p;i<end;) {
-      const c=parse(b,i,end);
-      children.push(c);
-      i=c.end;
-    }
-  } else p=end;
-  return {id,end,bytes:Buffer.from(b.subarray(start+6,p)),children};
-}
-const child=(n,id)=>n.children.find(c=>c.id===id);
-const count=n=>n.bytes.readUInt32LE(0);
-const tree=parse(tpl);
-const nodes=new Map();
-function collect(n,parent) {
-  const name=child(n,244).bytes.toString('latin1').split('\0')[0];
-  nodes.set(name,{n,parent});
-  for(const c of n.children) if(c.id===240) collect(c,name);
-}
-collect(child(tree,240));
-assert.equal(nodes.size,88);
-function serialize(root) {
-  const pieces=[];
-  let cursor=0;
-  function emit({id,bytes,children}) {
-    const header=Buffer.alloc(6);
-    header.writeUInt16LE(id);
-    pieces.push(header,bytes);
-    cursor+=6+bytes.length;
-    children.forEach(emit);
-    header.writeUInt32LE(cursor,2);
-  }
-  emit(root);
-  return Buffer.concat(pieces);
-}
-assert.deepEqual(serialize(tree),tpl);
+const {tree,nodes,child,count,serialize,parse}=readTemplate(tpl);
 
 // Transform from null97 space to each original local mesh. The linear
 // columns in this particular template are orthogonal with uniform scale.
