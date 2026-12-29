@@ -31,6 +31,7 @@ public:
     virtual void Tick(float Dt) override;
 private:
     friend class AWRRangeHUD;
+    UPROPERTY() TObjectPtr<class UWRCanyonAir> Air;
     UPROPERTY() TObjectPtr<class UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Arms;
     UPROPERTY() TObjectPtr<class UPointLightComponent> Flash;

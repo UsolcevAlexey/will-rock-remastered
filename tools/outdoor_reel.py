@@ -6,10 +6,13 @@ import sys
 
 root = Path(__file__).resolve().parents[1]
 folder = root/"engine/WillRock/Saved/Screenshots/WindowsEditor"
-restore = "--restore" in sys.argv
+air = "--air" in sys.argv
+restore = air or "--restore" in sys.argv
 sculpt = restore or "--sculpt" in sys.argv
 art = sculpt or "--art" in sys.argv
-if restore:
+if air:
+    work,previous,prefix,output = "air67","material63","Air","67-atmosphere"
+elif restore:
     work,previous,prefix,output = "material63","sculpt61","Restored","63-materials"
 elif sculpt:
     work,previous,prefix,output = "sculpt61","art59","Sculpt","61-sculpt"
@@ -53,6 +56,14 @@ if restore:
             ("AFTER    /    UE5    #63",[folder/f"Restored{j:04}.png" for j in range(240)])]
 
 
+if air:
+    pair = [("BEFORE    /    UE5    #63",[folder/f"Restored{j:04}.png" for j in range(240)]),
+            ("AFTER    /    UE5    #67",[folder/f"Air{j:04}.png" for j in range(240)])]
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from canyon_mix import mix
+    strips.new_sound("Wind and footsteps",str(mix(root,work,log)),5,1)
+
+
 def sequence(title,files,i,start):
     assert all(p.is_file() for p in files)
     strip = strips.new_image(title,str(files[0]),i+1,start)
@@ -68,7 +79,7 @@ def sequence(title,files,i,start):
 for i,(title,files) in enumerate(pair):
     sequence(title,files,i,1)
     if sculpt:
-        version = [61,63][i] if restore else [59,61][i]
+        version = [63,67][i] if air else [61,63][i] if restore else [59,61][i]
         tour_dir = root/"build"/previous if restore and i==0 else work
         tour = (tour_dir/f"tour{version}.log").read_text(errors="replace")
         names = [f"Tour{version}_{j:04}" for j in range(240)]
@@ -86,6 +97,8 @@ render.image_settings.file_format = "PNG"
 stills = [(156,"")]
 if sculpt:
     stills = [(156,"-walk"),(271,"-rock"),(331,"-relief"),(391,"-temple"),(451,"")]
+if air:
+    stills.append((36,"-start"))
 for frame,suffix in stills:
     scene.frame_set(frame)
     render.filepath = str(out.with_name(out.stem+suffix+".png"))
@@ -93,10 +106,14 @@ for frame,suffix in stills:
 render.image_settings.file_format = "FFMPEG"
 render.ffmpeg.format = "MPEG4"
 render.ffmpeg.codec = "H264"
+if air:
+    render.ffmpeg.audio_codec = "AAC"
 render.ffmpeg.constant_rate_factor = "HIGH"
 render.filepath = str(out)
 bpy.ops.render.render(animation=True)
 movie = strips.new_movie("Check",str(out),6,1)
 assert movie.frame_duration==scene.frame_end
+if air:
+    assert strips.new_sound("Audio check",str(out),7,1).frame_duration>=479
 assert (movie.elements[0].orig_width,movie.elements[0].orig_height)==(render.resolution_x,render.resolution_y)
 print("Verified",movie.frame_duration,"frames",movie.elements[0].orig_width,movie.elements[0].orig_height)
