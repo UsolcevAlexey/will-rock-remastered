@@ -28,6 +28,9 @@ for obj in objects:
 
 for obj in objects:
     obj.select_set(True)
+if "--parts" in sys.argv:
+    bpy.ops.wm.save_as_mainfile(filepath=str(folder / "Parts.blend"))
+    sys.exit(0)
 bpy.ops.object.join()
 obj = bpy.context.object
 obj.name = "SM_Game"

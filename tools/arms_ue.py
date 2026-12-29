@@ -1,0 +1,111 @@
+"""Import local first-person animations and create matched preview maps."""
+from pathlib import Path
+import json
+import unreal as u
+
+folder = Path(__file__).resolve().parents[1]/"build/pistol51"
+base = "/Game/Reference/FP51"
+assets = u.get_editor_subsystem(u.EditorAssetSubsystem)
+tools = u.AssetToolsHelpers.get_asset_tools()
+actors = u.get_editor_subsystem(u.EditorActorSubsystem)
+levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
+
+
+def load(file):
+    path = base+"/"+Path(file).stem
+    if not assets.does_asset_exist(path):
+        task = u.AssetImportTask()
+        task.filename = str(folder/file)
+        task.destination_path = base
+        task.automated = True
+        task.save = True
+        if file.endswith(".fbx"):
+            ui = u.FbxImportUI()
+            ui.automated_import_should_detect_type = False
+            ui.mesh_type_to_import = u.FBXImportType.FBXIT_SKELETAL_MESH
+            ui.import_as_skeletal = True
+            ui.import_animations = True
+            ui.import_materials = False
+            ui.import_textures = False
+            ui.create_physics_asset = False
+            ui.anim_sequence_import_data.set_editor_property("use_default_sample_rate", False)
+            ui.anim_sequence_import_data.set_editor_property("custom_sample_rate", 60)
+            task.options = ui
+        tools.import_asset_tasks([task])
+    return assets.load_asset(path)
+
+
+mesh = load("SK_FP.fbx")
+texture = load("Arm.png")
+
+texture.set_editor_property("never_stream", True)
+assets.save_loaded_asset(texture, False)
+lib = u.MaterialEditingLibrary
+if not assets.does_asset_exist(base+"/M_Arm"):
+    skin = tools.create_asset("M_Arm",base,u.Material,u.MaterialFactoryNew())
+    node = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,0)
+    node.set_editor_property("texture",texture)
+    assert lib.connect_material_property(node,"RGB",u.MaterialProperty.MP_BASE_COLOR)
+    lib.recompile_material(skin)
+    assets.save_loaded_asset(skin,False)
+skin = assets.load_asset(base+"/M_Arm")
+if not assets.does_asset_exist(base+"/M_FP"):
+    assets.duplicate_asset("/Game/Reference/PistolOptimized/M_Game",base+"/M_FP")
+metal = assets.load_asset(base+"/M_FP")
+assert metal and skin
+for mat in (metal,skin):
+    mat.set_editor_property("used_with_skeletal_mesh",True)
+    lib.recompile_material(mat)
+    assets.save_loaded_asset(mat,False)
+slots = list(mesh.get_editor_property("materials"))
+for slot in slots:
+    name = str(slot.get_editor_property("material_slot_name"))
+    slot.set_editor_property("material_interface",{"Pistol":metal,"Sleeves":skin}[name])
+mesh.set_editor_property("materials",slots)
+assets.save_loaded_asset(mesh,False)
+
+
+def spawn(cls,location):
+    return actors.spawn_actor_from_class(cls,u.Vector(*location))
+
+
+def preview(clip):
+    name = clip["name"]
+    sequence = assets.load_asset(base+"/SK_FPArmature_"+name)
+    seconds = sequence.get_play_length()
+    rate = seconds*1000/clip["ms"]
+    u.log(f"WR {name} {seconds} rate {rate}")
+    assert seconds > 0
+    path = base+"/View_"+name
+    if assets.does_asset_exist(path):
+        return
+    assert levels.new_level(path)
+    player = actors.spawn_actor_from_object(mesh,u.Vector(0,0,0))
+    comp = player.get_component_by_class(u.SkeletalMeshComponent)
+    for i,slot in enumerate(slots):
+        comp.set_material(i,slot.get_editor_property("material_interface"))
+    comp.set_animation_mode(u.AnimationMode.ANIMATION_SINGLE_NODE)
+    play = u.SingleAnimationPlayData()
+    for prop,value in [("anim_to_play",sequence),("saved_looping",True),("saved_playing",True),("saved_play_rate",rate)]:
+        play.set_editor_property(prop,value)
+    comp.set_editor_property("animation_data",play)
+    camera = spawn(u.CameraActor,(-44.874,-22.201,19.832))
+    camera.set_actor_rotation(u.Rotator(pitch=-1.377,yaw=3,roll=0),False)
+    camera.set_editor_property("auto_activate_for_player",u.AutoReceiveInput.PLAYER0)
+    camera.camera_component.set_field_of_view(90)
+    spawn(u.PlayerStart,(-300,-300,-300))
+    wall = actors.spawn_actor_from_object(assets.load_asset("/Engine/BasicShapes/Cube"),u.Vector(250,0,0))
+    wall.set_actor_scale3d(u.Vector(.01,30,30))
+    wall.static_mesh_component.set_cast_shadow(False)
+    wall.static_mesh_component.set_material(0,assets.load_asset("/Game/Reference/PistolOptimized/M_Backdrop"))
+    for pitch,yaw,lux in [(-48,50,4),(-30,-110,3),(26,140,1.5)]:
+        light = spawn(u.DirectionalLight,(0,0,100))
+        light.set_actor_rotation(u.Rotator(pitch=pitch,yaw=yaw,roll=0),False)
+        comp = light.get_component_by_class(u.DirectionalLightComponent)
+        comp.set_mobility(u.ComponentMobility.MOVABLE)
+        comp.set_editor_property("intensity",float(lux))
+    assert levels.save_current_level()
+
+
+for clip in json.loads((folder/"arms.json").read_text())["clips"]:
+    preview(clip)

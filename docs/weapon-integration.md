@@ -210,3 +210,48 @@ The two stock silhouette IoUs were 99.88% and 99.86%. UE generated three
 LODs with 14,123 / 7,321 / 2,338 vertices and screen thresholds 0.32 and
 0.12. This is a static asset test. Campaign performance, rigging and
 first-person animation are outside these measurements.
+
+## First-person animation preview (#51)
+
+Build the UE editor and game with tools/build-ue5.ps1. Use a clean
+disposable game copy, Blender 4.5 and the generated #49 material and
+backdrop. Start with a new build/pistol51 directory and an empty
+/Game/Reference/FP51 package. The importer reuses existing maps and FBX
+assets. Keep all generated files, game data and captures local.
+
+~~~powershell
+New-Item -ItemType Directory build/pistol51
+Copy-Item build/wrtest/dg/database/pwp_clt.tpl,build/wrtest/dg/textures/weapons/Arm01.pct,build/pistol49/Finish.blend,build/pistol49/Game.tga build/pistol51
+node tools/arms.mjs build/pistol51
+$env:WR_ARMS_DIR = 'build/pistol51'
+node --test tests/arms.test.mjs
+$blender = 'C:/Program Files/Blender Foundation/Blender 4.5/blender.exe'
+& $blender --background --factory-startup --python-exit-code 1 --python tools/game_blender.py -- --parts build/pistol51
+& $blender --background --factory-startup --python-exit-code 1 --python tools/arms_blender.py -- build/pistol51
+$scriptPath = (Resolve-Path tools/arms_ue.py).Path.Replace('\','/')
+& 'E:/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' (Resolve-Path engine/WillRock/WillRock.uproject).Path -unattended -NoLiveCoding -d3d12 -RenderOffscreen "-ExecutePythonScript=$scriptPath"
+.\tools\preview-arms.cmd
+~~~
+
+In the local View_IDLE map, -WRHands enables keyboard preview. Keys 1
+through 8 select idle, run, shoot, reload, put away, draw, prepare and
+forced reload. Shooting continues into recovery and putting away into
+drawing. The sequence order and automatic transitions are preview choices.
+The camera is fixed at the reconstructed template origin with 90 degree
+horizontal FOV. No level, HUD, firing logic, sound or movement is included.
+
+The converter reads both sets of 440 vertices, their weights and joint-local
+points, and 60 transform tracks. Blender solves inverse binds, ignoring
+near-zero influences, and bakes the original keys to a flat deform rig.
+Visibility is approximated with collapsed geometry. The player samples
+discrete source keys at the stored clip durations. The individual View_
+maps use rate-adjusted looping playback. This skeletal mesh uses the #49
+base geometry. Static mesh LODs do not transfer automatically.
+
+For the optional silent reel add -WRReel -BENCHMARK -FPS=30
+-BENCHMARKSECONDS=12 -RenderOffscreen -ResX=1920 -ResY=1080 to an
+unattended editor game run on View_IDLE with -WRHands. This writes
+Arms0000.png through Arms0272.png in Saved/Screenshots/WindowsEditor.
+Use a fresh capture directory or back up any earlier frames and MP4.
+Run Blender in background with --python tools/arms_reel.py to encode
+screenshots/51-first-person.mp4.
