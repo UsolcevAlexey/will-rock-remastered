@@ -9,7 +9,7 @@ def inspect(folder):
     bpy.ops.wm.open_mainfile(filepath=str(folder / "FP.blend"),load_ui=False)
     obj = bpy.data.objects["ViewModel"]
     print(folder.name,max(len(v.groups) for v in obj.data.vertices))
-    limit = 4 if folder.name == "pistol53" else len(obj.vertex_groups)
+    limit = len(obj.vertex_groups) if folder.name == "pistol51" else 4
     assert all(1 <= len(v.groups) <= limit and abs(sum(g.weight for g in v.groups)-1)<.001 for v in obj.data.vertices)
     actions = {}
     for action in bpy.data.actions:
@@ -21,7 +21,10 @@ def inspect(folder):
 
 
 base = Path(sys.argv[-1]).resolve()
-before, after = inspect(base/"pistol51"), inspect(base/"pistol53")
+if "--colt" in sys.argv:
+    before, after = inspect(base/"pistol53"), inspect(base/"weapon72")
+else:
+    before, after = inspect(base/"pistol51"), inspect(base/"pistol53")
 assert before.keys() == after.keys()
 assert len(set(name for name,_,_ in before)) == 8
 for key,values in before.items():
