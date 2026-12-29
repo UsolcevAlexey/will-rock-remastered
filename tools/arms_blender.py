@@ -94,6 +94,38 @@ for arm in data["arms"]:
         group = obj.vertex_groups.new(name=name)
         for k,w,p in samples:
             group.add([k],w,"REPLACE")
+    if "--detail" in sys.argv:
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        # Bound smoothing relative to linear subdivision at identical topology.
+        mod = obj.modifiers.new("Hand surface", "SUBSURF")
+        mod.subdivision_type = "SIMPLE"
+        mod.levels = 2
+        mod.uv_smooth = "NONE"
+        evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        cage = [v.co.copy() for v in evaluated.data.vertices]
+        mod.subdivision_type = "CATMULL_CLARK"
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        assert len(cage) == len(mesh.vertices)
+        for vert, point in zip(mesh.vertices, cage):
+            d = vert.co-point
+            vert.co = point+d*min(.94, .39/max(d.length, .00001))
+        mesh.update()
+        coords = mesh.uv_layers.active.data
+        offsets = {}
+        for loop in mesh.loops:
+            x,y = coords[loop.index].uv
+            if x>.30 and y>.31:
+                wave = np.sin(52*y+2*np.sin(21*x)) + .35*np.sin(98*y-13*x)
+                offsets[loop.vertex_index] = .073*wave+.105*np.exp(-((y-.326)/.011)**2)
+        normals = [v.normal.copy() for v in mesh.vertices]
+        for idx,height in offsets.items():
+            mesh.vertices[idx].co += normals[idx]*height
+        bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL",limit=4)
+        bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+        mesh.update()
+        print("WR",obj.name,len(mesh.loop_triangles),"triangles")
 
 bpy.ops.object.select_all(action="DESELECT")
 for obj in parts:

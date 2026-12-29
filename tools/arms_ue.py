@@ -1,10 +1,15 @@
 """Import local first-person animations and create matched preview maps."""
 from pathlib import Path
 import json
+import os
 import unreal as u
 
 folder = Path(__file__).resolve().parents[1]/"build/pistol51"
 base = "/Game/Reference/FP51"
+detail = os.getenv("WR_HANDS_DETAIL") == "1"
+if detail:
+    base = "/Game/Reference/FP53"
+    folder = folder.with_name("pistol53")
 assets = u.get_editor_subsystem(u.EditorAssetSubsystem)
 tools = u.AssetToolsHelpers.get_asset_tools()
 actors = u.get_editor_subsystem(u.EditorActorSubsystem)
@@ -36,7 +41,7 @@ def load(file):
 
 
 mesh = load("SK_FP.fbx")
-texture = load("Arm.png")
+texture = load("Hands.tga" if detail else "Arm.png")
 
 texture.set_editor_property("never_stream", True)
 assets.save_loaded_asset(texture, False)
@@ -46,6 +51,22 @@ if not assets.does_asset_exist(base+"/M_Arm"):
     node = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,0)
     node.set_editor_property("texture",texture)
     assert lib.connect_material_property(node,"RGB",u.MaterialProperty.MP_BASE_COLOR)
+    if detail:
+        for y, suffix, mode, sampler, links in [
+            (320, "_N", u.TextureCompressionSettings.TC_NORMALMAP,
+             u.MaterialSamplerType.SAMPLERTYPE_NORMAL, [("RGB","NORMAL")]),
+            (650, "_ORM", u.TextureCompressionSettings.TC_MASKS,
+             u.MaterialSamplerType.SAMPLERTYPE_MASKS, [("G","ROUGHNESS"),("R","AMBIENT_OCCLUSION")])]:
+            tex = load("Hands"+suffix+".tga")
+            tex.set_editor_property("compression_settings", mode)
+            tex.set_editor_property("srgb",False)
+            tex.set_editor_property("never_stream",True)
+            assets.save_loaded_asset(tex,False)
+            sample = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,y)
+            sample.set_editor_property("texture",tex)
+            sample.set_editor_property("sampler_type",sampler)
+            for pin, prop in links:
+                assert lib.connect_material_property(sample,pin,getattr(u.MaterialProperty,"MP_"+prop))
     lib.recompile_material(skin)
     assets.save_loaded_asset(skin,False)
 skin = assets.load_asset(base+"/M_Arm")
