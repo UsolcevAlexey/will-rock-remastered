@@ -1,5 +1,6 @@
 #include "WRRange.h"
 #include "WRCanyonAir.h"
+#include "WRMinotaur.h"
 #include "Engine/Texture2D.h"
 #include "UObject/UObjectIterator.h"
 #include "Animation/AnimSequence.h"
@@ -98,6 +99,13 @@ void AWRRangePlayer::BeginPlay()
         Air->RegisterComponent();
         Air->Initialize();
     }
+    if (bArt && FParse::Param(FCommandLine::Get(),TEXT("WRMino")))
+    {
+        bFight = FParse::Param(FCommandLine::Get(),TEXT("WRFight"));
+        SetActorLocation(FVector(16700,720,1110));
+        Enemy = GetWorld()->SpawnActor<AWRMinotaur>(FVector(17450,720,1080),FRotator(0,180,0));
+        if (Enemy) Enemy->Setup(this);
+    }
     if (auto* PC = Cast<APlayerController>(Controller)) PC->SetInputMode(FInputModeGameOnly());
 }
 
@@ -127,6 +135,7 @@ void AWRRangePlayer::Shoot()
     if (bHit) Impact = Hit.ImpactPoint;
     AActor* Target = Hit.GetActor();
     const bool bBull = Target && Target->ActorHasTag(TEXT("Bull"));
+    if (Enemy && Target==Enemy) Enemy->Bullet();
     if (bBull) Target->Destroy();
     UE_LOG(LogTemp,Display,TEXT("WR range shot frame=%d ammo=%d bull=%d"),Frame,Ammo,int32(bBull));
 }
@@ -174,7 +183,19 @@ void AWRRangePlayer::Tick(float Dt)
         return;
     }
     if (Air) Air->Advance(Dt,Frame,Camera->GetComponentLocation(),GetCharacterMovement()->IsMovingOnGround());
-    if (bOutdoorReplay)
+    if (Enemy && Health>0)
+    {
+        Health = FMath::Max(0,Health-Enemy->Advance(Dt,Frame));
+        if (!Health) PC->SetIgnoreMoveInput(true);
+    }
+    if (Enemy && bFight)
+    {
+        Aim = FMath::RInterpTo(Aim,(Enemy->GetActorLocation()-Camera->GetComponentLocation()).Rotation(),Dt,8);
+        Forward = Right = 0;
+        bShoot = Frame==165 || Frame==190 || Frame==210 || Frame==230;
+        bJump = bReload = false;
+    }
+    else if (bOutdoorReplay)
     {
         Forward = Frame>=45 && Frame<105 ? 1 : 0;
         Aim = FRotator::ZeroRotator;
@@ -229,6 +250,7 @@ void AWRRangePlayer::Tick(float Dt)
         if (Frame>=0 && Frame<390)
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Range%04d.png"),Frame),false,false);
     }
+    if (!Health) bShoot = bReload = bJump = false;
     PC->SetControlRotation(Aim);
     const FRotator Flat(0,Aim.Yaw,0);
     AddMovementInput(Flat.Vector(),Forward);
@@ -277,6 +299,8 @@ void AWRRangeHUD::DrawHUD()
     if (!P || !Canvas || P->bDetailTour) return;
     const float X = Canvas->SizeX*.5f, Y = Canvas->SizeY*.5f, S = Y/540;
     const FLinearColor Gold(1,.68f,.18f);
+    if (P->Enemy)
+        DrawText(P->Health ? FString::Printf(TEXT("HP  %d"),P->Health) : FString(TEXT("DEFEATED")),Gold,44*S,2*Y-90*S,nullptr,3*S);
     const float Age = P->SinceShot;
     for (int I=0; I<4; ++I)
     {

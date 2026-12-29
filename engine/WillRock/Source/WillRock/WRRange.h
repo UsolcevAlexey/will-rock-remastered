@@ -45,6 +45,9 @@ private:
     int32 Clip = -1;
     float Phase = 0;
     float SinceShot = 10;
+    UPROPERTY() TObjectPtr<class AWRMinotaur> Enemy;
+    bool bFight = false;
+    int32 Health = 100;
     bool bReel = false;
     bool bOutdoorReplay = false;
     bool bDetailTour = false;

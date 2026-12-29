@@ -1,0 +1,43 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "WRMinotaur.generated.h"
+
+UCLASS()
+class AWRMinotaur : public AActor
+{
+    GENERATED_BODY()
+public:
+    AWRMinotaur();
+    void Setup(AActor* Player);
+    int Advance(float Dt,int Frame);
+    void Bullet();
+private:
+    struct FPart
+    {
+        int32 Count = 0;
+        TArray<FVector3f> Points;
+        uint8 Visible[807];
+    };
+    struct FSurface
+    {
+        TArray<int32> Source, Indices;
+        TArray<FVector2D> UV;
+    };
+    FPart Parts[4];
+    FSurface Faces[16];
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Mesh;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Flame;
+    UPROPERTY() TObjectPtr<AActor> Victim;
+    enum EPose { Idle,Run,Throw,Cut,Cut2,Cut3,Cut4,Hurt,Hurt2,Death,Fall,Wake,Appear,Regen };
+    EPose Pose = Idle;
+    int32 Life = 4, Counter = 0, Clock = 0;
+    float Age = 0, Cooldown = 0, Flight = 0;
+    bool Ready = false, Fired = false, Returned = false;
+    FVector Axe, Velocity;
+    void Enter(EPose Next);
+    void Sound(const TCHAR* Name);
+    void DrawPose(int Key);
+    void Materials(bool Stone);
+    void Ground(FVector Position);
+};
