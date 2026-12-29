@@ -133,3 +133,44 @@ local build measured 99.71% and 99.73% intersection over union. This
 compares projected geometry only. The detailed static study has 73,703
 triangles before UE import. Most are on the grip. Optimize or bake the
 relief before using it for gameplay.
+
+## Body, slide and 4K finish (#47)
+
+Use local copies of the #45 inputs. Keep the generated files in build and
+the dedicated /Game/Reference/PistolPBR4K package. Use a fresh destination
+for the first import. The editor script reuses existing assets.
+
+~~~powershell
+New-Item -ItemType Directory build/pistol47
+Copy-Item build/pistol45/Stock.blend,build/pistol45/Detail.blend,build/pistol45/Restored.bmp,build/pistol45/pistol.json build/pistol47
+node tools/pistol-pbr.mjs build/pistol47
+$blender = 'C:/Program Files/Blender Foundation/Blender 4.5/blender.exe'
+& $blender --background --factory-startup --python-exit-code 1 --python tools/finish_blender.py -- build/pistol47
+& $blender --background --factory-startup --python-exit-code 1 --python tools/check_pistol_outline.py -- --finish build/pistol47
+$scriptPath = (Resolve-Path tools/stock_ue.py).Path.Replace('\','/')
+try {
+    foreach ($variant in '1','PBR') {
+        $env:WR_PISTOL_DETAIL = $variant
+        & 'E:/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' (Resolve-Path engine/WillRock/WillRock.uproject).Path -unattended -NoLiveCoding -d3d12 -RenderOffscreen "-ExecutePythonScript=$scriptPath"
+    }
+} finally {
+    Remove-Item Env:WR_PISTOL_DETAIL
+}
+.\tools\preview-stock.cmd Side Detail
+.\tools\preview-stock.cmd Side Finish
+~~~
+
+Compare Detail and Finish in Side, Oblique, Grip and Mark. The original
+HD texture supplies the lettering and colors. Cubic resampling preserves
+its layout while deterministic grain, brushing and crosshatching supply
+new fine detail. The engraving is shaded through the normal, roughness
+and occlusion channels. The four slotted caps, rolled edges and recessed
+slide panels are mesh geometry. The Blender file previews base color.
+UE connects all three 4096-square maps (sRGB color, DirectX tangent normal
+and linear occlusion/roughness/metallic in RGB). These are art-directed
+approximations. The source still contains painted lighting.
+
+In Blender the static study measured 119,948 triangles. Silhouette IoU
+against the stock mesh was 99.88% in profile and 99.86% at an angle.
+The dense mesh and full-resolution preview settings target close-up
+inspection. Review LODs and texture streaming before gameplay use.

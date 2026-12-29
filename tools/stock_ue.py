@@ -4,9 +4,13 @@ import os
 from pathlib import Path
 import unreal as u
 
-detail = os.getenv("WR_PISTOL_DETAIL") == "1"
+pbr = os.getenv("WR_PISTOL_DETAIL") == "PBR"
+detail = pbr or os.getenv("WR_PISTOL_DETAIL") == "1"
 folder = Path(__file__).resolve().parents[1] / ("build/pistol45" if detail else "build/pistol34")
 base = "/Game/Reference/PistolDetail" if detail else "/Game/Reference/Pistol"
+if pbr:
+    folder = folder.with_name("pistol47")
+    base = "/Game/Reference/PistolPBR4K"
 assets = u.get_editor_subsystem(u.EditorAssetSubsystem)
 tools = u.AssetToolsHelpers.get_asset_tools()
 actors = u.get_editor_subsystem(u.EditorActorSubsystem)
@@ -37,20 +41,30 @@ def load(filename):
     return obj
 
 
-mesh = load("SM_Detail.fbx" if detail else "SM_Stock.fbx")
+mesh = load("SM_Finish.fbx" if pbr else "SM_Detail.fbx" if detail else "SM_Stock.fbx")
 bounds = mesh.get_bounding_box()
 u.log(f"WR bounds {bounds.min} {bounds.max}")
-textures = [load("Detail.bmp")] if detail else [load(name + ".bmp") for name in ("Stock", "Restored")]
-for texture in textures:
+if pbr:
+    textures = [load("Finish.tga")]
+    maps = [load("Finish_N.tga"), load("Finish_ORM.tga")]
+    for tex, mode in zip(maps, [u.TextureCompressionSettings.TC_NORMALMAP, u.TextureCompressionSettings.TC_MASKS]):
+        tex.set_editor_property("compression_settings", mode)
+        tex.set_editor_property("srgb", False)
+else:
+    textures = [load("Detail.bmp")] if detail else [load(name + ".bmp") for name in ("Stock", "Restored")]
+    maps = []
+for texture in textures + maps:
     texture.set_editor_property("mip_gen_settings", u.TextureMipGenSettings.TMGS_NO_MIPMAPS)
     texture.set_editor_property("never_stream", True)
     assets.save_loaded_asset(texture, False)
     u.log(f"WR {texture.get_name()} {texture.blueprint_get_size_x()}")
+    if pbr:
+        assert texture.blueprint_get_size_x() == texture.blueprint_get_size_y() == 4096
 data = json.loads((folder / "pistol.json").read_text())
 vertices = [(z, x, y) for part in data["parts"] for x, y, z in part["positions"]]
 for fn, bound in [(min, bounds.min), (max, bounds.max)]:
     expected = u.Vector(*[fn(row) for row in zip(*vertices)])
-    assert (expected - bound).length() < (.16 if detail else .001)
+    assert (expected - bound).length() < (.25 if pbr else .16 if detail else .001)
 for name, marker in data["markers"].items():
     x, y, z = marker["origin"]
     position = u.Vector(z, x, y)
@@ -82,7 +96,18 @@ def material(texture, finish=""):
     sample = matlib.create_material_expression(mat, u.MaterialExpressionTextureSample, -500, 0)
     sample.set_editor_property("texture", texture)
     assert matlib.connect_material_property(sample, "RGB", u.MaterialProperty.MP_BASE_COLOR)
-    if finish:
+    if pbr:
+        for i, (tex, sampler, links) in enumerate([
+            (maps[0], u.MaterialSamplerType.SAMPLERTYPE_NORMAL, [("RGB", "NORMAL")]),
+            (maps[1], u.MaterialSamplerType.SAMPLERTYPE_MASKS,
+             [("R", "AMBIENT_OCCLUSION"), ("G", "ROUGHNESS"), ("B", "METALLIC")])
+        ]):
+            node = matlib.create_material_expression(mat, u.MaterialExpressionTextureSample, -500, 330*(i+1))
+            node.set_editor_property("texture", tex)
+            node.set_editor_property("sampler_type", sampler)
+            for channel, prop in links:
+                assert matlib.connect_material_property(node, channel, getattr(u.MaterialProperty, "MP_" + prop))
+    elif finish:
         metal, rough = {"Steel": (.35, .37), "Grip": (0., .64)}[finish]
         for y, value, prop in [(290, metal, u.MaterialProperty.MP_METALLIC),
                                (420, rough, u.MaterialProperty.MP_ROUGHNESS)]:
@@ -126,6 +151,9 @@ def studio(texture, view, location, fov, reference=False):
         model = assets.load_asset("/Game/Reference/Pistol/SM_Stock")
         mats = [assets.load_asset("/Game/Reference/Pistol/M_Restored")]
         assert model and mats[0]
+    elif pbr:
+        assert len(mesh.get_editor_property("static_materials")) == 1
+        mats = [material(texture)]
     elif detail:
         finishes = [str(m.get_editor_property("material_slot_name"))
                     for m in mesh.get_editor_property("static_materials")]
@@ -140,6 +168,8 @@ def studio(texture, view, location, fov, reference=False):
         gun.static_mesh_component.set_material(index, mat)
     camera = spawn(u.CameraActor, location)
     target = u.Vector(0, 1.8, 1) if view == "Grip" else u.Vector(11, 1.8, 3)
+    if view == "Mark":
+        target = u.Vector(21, -.5, 8.9)
     aim = u.MathLibrary.find_look_at_rotation(u.Vector(*location), target)
     camera.set_actor_rotation(aim, False)
     camera.set_editor_property("auto_activate_for_player", u.AutoReceiveInput.PLAYER0)
@@ -169,7 +199,8 @@ def studio(texture, view, location, fov, reference=False):
 
 for texture in textures:
     if detail:
-        for reference in (True, False):
+        studio(texture, "Mark", (14, -30, 12), 32)
+        for reference in ((False,) if pbr else (True, False)):
             studio(texture, "Profile", (-23, -78, 20), 32, reference)
             studio(texture, "Angle", (-62, -42, 19), 39, reference)
             studio(texture, "Grip", (-24, -31, 8), 32, reference)

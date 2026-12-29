@@ -8,12 +8,15 @@ if /I "%~1"=="Oblique" set "view=Oblique"
 if /I "%~2"=="Stock" set "texture=Stock"
 if /I "%~2"=="Detail" set "package=PistolDetail"
 if /I "%~2"=="Before" set "package=PistolDetail"
-if "%package%"=="PistolDetail" (
+if /I "%~2"=="Finish" set "package=PistolPBR4K"
+if not "%package%"=="Pistol" (
   set "texture=Detail"
+  if /I "%~2"=="Finish" set "texture=Finish"
   if /I "%~2"=="Before" set "texture=Before"
   set "view=Profile"
   if /I "%~1"=="Oblique" set "view=Angle"
   if /I "%~1"=="Grip" set "view=Grip"
+  if /I "%~1"=="Mark" if /I not "%~2"=="Before" set "view=Mark"
 )
 if not exist "%~dp0..\engine\WillRock\Content\Reference\%package%\%view%%texture%.umap" (
   echo Import the local pistol first. See docs\weapon-integration.md

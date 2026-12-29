@@ -34,7 +34,7 @@ def mask(tree, loc, fov):
     return np.array([[tree.ray_cast(origin, row+dx)[0] is not None for dx in offsets] for row in rows])
 
 
-stock, detail = geometry("Stock"), geometry("Detail")
+stock, detail = geometry("Stock"), geometry("Finish" if "--finish" in sys.argv else "Detail")
 for loc, fov in [((-23, 78, 20), 32), ((-62, 42, 19), 39)]:
     a, b = [mask(tree, loc, fov) for tree in (stock, detail)]
     print(loc, "mask IoU", (a & b).sum() / (a | b).sum(), "pixels changed", (a ^ b).sum())
