@@ -21,7 +21,9 @@ def inspect(folder):
 
 
 base = Path(sys.argv[-1]).resolve()
-if "--colt" in sys.argv:
+if "--finish" in sys.argv:
+    before, after = inspect(base/"weapon72"), inspect(base/"colt87")
+elif "--colt" in sys.argv:
     before, after = inspect(base/"pistol53"), inspect(base/"weapon72")
 else:
     before, after = inspect(base/"pistol51"), inspect(base/"pistol53")
