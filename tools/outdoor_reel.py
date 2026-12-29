@@ -6,18 +6,26 @@ import sys
 
 root = Path(__file__).resolve().parents[1]
 folder = root/"engine/WillRock/Saved/Screenshots/WindowsEditor"
-sculpt = "--sculpt" in sys.argv
+restore = "--restore" in sys.argv
+sculpt = restore or "--sculpt" in sys.argv
 art = sculpt or "--art" in sys.argv
-work = root/"build/sculpt61" if sculpt else root/("build/art59" if art else "build/level57")
+if restore:
+    work,previous,prefix,output = "material63","sculpt61","Restored","63-materials"
+elif sculpt:
+    work,previous,prefix,output = "sculpt61","art59","Sculpt","61-sculpt"
+elif art:
+    work,previous,prefix,output = "art59","level57","Art","59-art"
+else:
+    work,previous,prefix,output = "level57",None,"Outdoor","57-outdoor"
+work = root/"build"/work
 log = (work/"play.log").read_text(errors="replace")
-prefix = "Sculpt" if sculpt else "Art" if art else "Outdoor"
 assert re.findall(r'Tracing Screenshot "(\w+)" taken with size: 1920 x 1080',log) == [
     f"{prefix}{i:04}" for i in range(240)]
 assert "grounded=0" not in log and "WR outdoor frame=239" in log
 if art:
     assert "*** LumenScene Stats ***" in log and "missing usage flag Nanite" not in log
     samples = r"WR outdoor frame=\d+ X=.*grounded=1"
-    before = (root/("build/art59/play.log" if sculpt else "build/level57/play.log")).read_text(errors="replace")
+    before = (root/"build"/previous/"play.log").read_text(errors="replace")
     assert len(re.findall(samples,log))==9
     assert re.findall(samples,log)==re.findall(samples,before)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -40,6 +48,11 @@ if sculpt:
             ("AFTER    /    UE5    #61",[folder/f"Sculpt{j:04}.png" for j in range(240)])]
 
 
+if restore:
+    pair = [("BEFORE    /    UE5    #61",[folder/f"Sculpt{j:04}.png" for j in range(240)]),
+            ("AFTER    /    UE5    #63",[folder/f"Restored{j:04}.png" for j in range(240)])]
+
+
 def sequence(title,files,i,start):
     assert all(p.is_file() for p in files)
     strip = strips.new_image(title,str(files[0]),i+1,start)
@@ -55,8 +68,9 @@ def sequence(title,files,i,start):
 for i,(title,files) in enumerate(pair):
     sequence(title,files,i,1)
     if sculpt:
-        version = [59,61][i]
-        tour = (work/f"tour{version}.log").read_text(errors="replace")
+        version = [61,63][i] if restore else [59,61][i]
+        tour_dir = root/"build"/previous if restore and i==0 else work
+        tour = (tour_dir/f"tour{version}.log").read_text(errors="replace")
         names = [f"Tour{version}_{j:04}" for j in range(240)]
         assert re.findall(r'Tracing Screenshot "(\w+)" taken with size: 1920 x 1080',tour)==names
         sequence(title,[folder/(n+".png") for n in names],i,241)
@@ -66,7 +80,7 @@ for i,(title,files) in enumerate(pair):
     label.location = (.25+.5*i,.95)
     label.color = (1,.83,.53,1)
     label.blend_type = "ALPHA_OVER"
-out = root/"screenshots/61-sculpt.mp4" if sculpt else root/("screenshots/59-art.mp4" if art else "screenshots/57-outdoor.mp4")
+out = root/"screenshots"/(output+".mp4")
 out.parent.mkdir(exist_ok=True)
 render.image_settings.file_format = "PNG"
 stills = [(156,"")]

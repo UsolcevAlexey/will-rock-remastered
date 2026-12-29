@@ -137,6 +137,7 @@ void AWRRangePlayer::Tick(float Dt)
     bool bJump = PC->WasInputKeyJustPressed(EKeys::SpaceBar);
     bool bShoot = PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
     bool bReload = PC->WasInputKeyJustPressed(EKeys::R);
+    const bool bRestored = GetWorld()->GetPackage()->GetName().Contains(TEXT("/Material63/"));
     const bool bSculpt = GetWorld()->GetPackage()->GetName().Contains(TEXT("/Sculpt61/"));
     if (bDetailTour)
     {
@@ -158,7 +159,7 @@ void AWRRangePlayer::Tick(float Dt)
         Camera->SetWorldLocationAndRotation(Pos,(View.Focus-Pos).Rotation());
         Camera->SetFieldOfView(View.Fov);
         if (Local>=0 && Local<60)
-            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Tour%d_%04d.png"),bSculpt?61:59,Index*60+Local),false,false);
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Tour%d_%04d.png"),bRestored ? 63 : bSculpt ? 61 : 59,Index*60+Local),false,false);
         ++Frame;
         return;
     }
@@ -172,7 +173,7 @@ void AWRRangePlayer::Tick(float Dt)
         {
             const bool bArt = GetWorld()->GetMapName().EndsWith(TEXT("OutdoorArt"));
             if (bArt && Frame==60) PC->ConsoleCommand(TEXT("r.LumenScene.DumpStats 1"));
-            const TCHAR* Prefix = bSculpt ? TEXT("Sculpt") : bArt ? TEXT("Art") : TEXT("Outdoor");
+            const TCHAR* Prefix = bRestored ? TEXT("Restored") : bSculpt ? TEXT("Sculpt") : bArt ? TEXT("Art") : TEXT("Outdoor");
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s%04d.png"),Prefix,Frame),false,false);
             if (Frame%30==0 || Frame==239)
                 UE_LOG(LogTemp,Display,TEXT("WR outdoor frame=%d %s grounded=%d"),Frame,*GetActorLocation().ToString(),int32(GetCharacterMovement()->IsMovingOnGround()));
