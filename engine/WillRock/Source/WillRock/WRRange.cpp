@@ -1,4 +1,6 @@
 #include "WRRange.h"
+#include "Engine/Texture2D.h"
+#include "UObject/UObjectIterator.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
@@ -174,7 +176,33 @@ void AWRRangePlayer::Tick(float Dt)
             const bool bArt = GetWorld()->GetMapName().EndsWith(TEXT("OutdoorArt"));
             if (bArt && Frame==60) PC->ConsoleCommand(TEXT("r.LumenScene.DumpStats 1"));
             const TCHAR* Prefix = bRestored ? TEXT("Restored") : bSculpt ? TEXT("Sculpt") : bArt ? TEXT("Art") : TEXT("Outdoor");
-            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s%04d.png"),Prefix,Frame),false,false);
+            if (bRestored && FParse::Param(FCommandLine::Get(),TEXT("WRTextureCheck")))
+            {
+                if (Frame==0 || Frame==42 || Frame==82 || Frame==120 || Frame==155 || Frame==239)
+                {
+                    int64 WorldBytes = 0, ArtBytes = 0;
+                    int32 Maps = 0;
+                    for (TObjectIterator<UTexture2D> It; It; ++It)
+                    {
+                        const FString Path = It->GetPathName();
+                        if (!Path.StartsWith(TEXT("/Game/"))) continue;
+                        const int64 Size = It->CalcTextureMemorySizeEnum(TMC_ResidentMips);
+                        WorldBytes += Size;
+                        if (Path.StartsWith(TEXT("/Game/Material63/")))
+                        {
+                            ArtBytes += Size;
+                            ++Maps;
+                        }
+                    }
+                    UE_LOG(LogTemp,Display,TEXT("WR texture frame=%d game=%lld restored=%lld maps=%d"),Frame,WorldBytes,ArtBytes,Maps);
+                    const TCHAR* Mode = FParse::Param(FCommandLine::Get(),TEXT("WRReference")) ? TEXT("Full") : TEXT("Stream");
+                    FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Texture%s%04d.png"),Mode,Frame),false,false);
+                }
+            }
+            else
+            {
+                FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s%04d.png"),Prefix,Frame),false,false);
+            }
             if (Frame%30==0 || Frame==239)
                 UE_LOG(LogTemp,Display,TEXT("WR outdoor frame=%d %s grounded=%d"),Frame,*GetActorLocation().ToString(),int32(GetCharacterMovement()->IsMovingOnGround()));
         }
