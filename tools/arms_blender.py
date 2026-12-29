@@ -1,0 +1,149 @@
+"""Bake original bone-local skinning and animation tracks into an FBX rig."""
+import json
+import sys
+from pathlib import Path
+import bpy
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+
+folder = Path(sys.argv[-1]).resolve()
+data = json.loads((folder / "arms.json").read_text())
+bones = data["bones"]
+names = {b["id"]: b["name"] for b in bones}
+
+
+def pose(frame):
+    world = {}
+    for b in bones:
+        m = b["bind"]
+        local = Matrix([m[i:i+4] for i in range(0,16,4)]).transposed()
+        if frame is not None and "rot" in b:
+            def key(attr):
+                return b[attr][frame % len(b[attr])]
+            local = Matrix.LocRotScale(Vector(key("pos")), Quaternion(key("rot")).conjugated(), Vector(key("scale")))
+        world[b["name"]] = world.get(b.get("parent"), Matrix.Identity(4)) @ local
+    return world
+
+
+rest = pose(0)
+basis = Matrix(((0,0,1,0),(-1,0,0,0),(0,1,0,0),(0,0,0,1))) @ rest["null97"].inverted()
+
+
+bpy.ops.wm.open_mainfile(filepath=str(folder / "Parts.blend"), load_ui=False)
+scene = bpy.context.scene
+scene.render.fps = 60
+scene.unit_settings.scale_length = .01
+parts = [o for o in scene.objects if o.type == "MESH"]
+mirror = Matrix.Diagonal((1,-1,1,1))
+camera = mirror @ basis
+bind = pose(None)
+inverse = {}
+hide = {}
+
+for obj in parts:
+    name = obj.name if obj.name in ("obj15","clip","obj_47") else "null97"
+    inverse[name] = bind[name].inverted() @ bind["null97"] @ Matrix(((0,0,1,0),(-1,0,0,0),(0,1,0,0),(0,0,0,1))).inverted() @ mirror
+    obj.data.transform(mirror @ obj.matrix_world)
+    obj.matrix_world = Matrix.Identity(4)
+    obj.data.flip_normals()
+    obj.data.materials[0].name = "Pistol"
+    obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
+    if name in ("clip","obj_47"):
+        hide[name] = name
+
+img = bpy.data.images.load(str(folder / "Arm.dds"))
+assert img.size[0] == 1024
+img.filepath_raw = str(folder / "Arm.png")
+img.file_format = "PNG"
+img.save()
+mat = bpy.data.materials.new("Sleeves")
+mat.use_nodes = True
+tree = mat.node_tree
+node = tree.nodes.new("ShaderNodeTexImage")
+node.image = img
+tree.links.new(node.outputs["Color"],tree.nodes["Principled BSDF"].inputs["Base Color"])
+
+for arm in data["arms"]:
+    pts = np.array(arm["bind"]).reshape(-1,3)
+    scale = 7.17
+    mesh = bpy.data.meshes.new(arm["name"])
+    mesh.from_pydata(pts*scale,[],[[p[0] for p in f] for f in arm["faces"]])
+    uv = mesh.uv_layers.new()
+    for f, corners in zip(mesh.polygons,arm["faces"]):
+        f.use_smooth = True
+        for i,(_,u,v) in zip(f.loop_indices,corners):
+            uv.data[i].uv = (u,v)
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(arm["name"],mesh)
+    scene.collection.objects.link(obj)
+    parts.append(obj)
+    # Recover the affine inverse bind of each joint from stored local points.
+    for i in sorted(set(t[0] for v in arm["vertices"] for t in v)):
+        samples = [(k,w,p) for k,v in enumerate(arm["vertices"]) for j,w,p in v if j==i and w>.00001]
+        if not samples:
+            continue
+        idx,weights,values = zip(*samples)
+        target = np.array(values)
+        X = np.c_[pts[list(idx)]*scale,np.ones(len(idx))]
+        solution = np.linalg.lstsq(X,target,rcond=None)[0]
+        assert np.max(abs(X@solution-target)) < .00001
+        name = names[i]
+        inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
+        if i >= 42:
+            hide[name] = "null92_1_3"
+        group = obj.vertex_groups.new(name=name)
+        for k,w,p in samples:
+            group.add([k],w,"REPLACE")
+
+bpy.ops.object.select_all(action="DESELECT")
+for obj in parts:
+    obj.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.join()
+model = bpy.context.object
+model.name = "ViewModel"
+rig = bpy.data.armatures.new("FP")
+actor = bpy.data.objects.new("Armature",rig)
+scene.collection.objects.link(actor)
+actor.select_set(True)
+bpy.context.view_layer.objects.active = actor
+bpy.ops.object.mode_set(mode="EDIT")
+for name in ["FP_Root",*inverse]:
+    bone = rig.edit_bones.new(name)
+    bone.head, bone.tail = (0,0,0),(0,1,0)
+    if name != "FP_Root":
+        bone.parent = rig.edit_bones["FP_Root"]
+bpy.ops.object.mode_set(mode="OBJECT")
+model.parent = actor
+model.modifiers.new("Skin","ARMATURE").object = actor
+visibility = {b["name"]:b["visible"] for b in bones if "visible" in b}
+actor.animation_data_create()
+for clip in data["clips"]:
+    action = bpy.data.actions.new(clip["name"])
+    action.use_fake_user = True
+    actor.animation_data.action = action
+    previous = {}
+    for frame in range(clip["start"],clip["stop"]+1):
+        w = pose(frame)
+        for name,inv in inverse.items():
+            bone = actor.pose.bones[name]
+            delta = camera @ w[name] @ inv
+            pos,rot,scale = delta.decompose()
+            if name in previous and previous[name].dot(rot)<0:
+                rot.negate()
+            previous[name] = rot.copy()
+            if name in hide and not visibility[hide[name]][frame][0]:
+                pos = Vector((-500,0,0))
+                scale = Vector((.0001,)*3)
+            bone.location, bone.rotation_quaternion, bone.scale = pos,rot,scale
+            for prop in ["location","rotation_quaternion","scale"]:
+                bone.keyframe_insert(data_path=prop,frame=frame-clip["start"])
+    print("WR",action.name,action.frame_range[:])
+actor.animation_data.action = bpy.data.actions["IDLE"]
+scene.frame_start, scene.frame_end = 0,59
+scene.frame_set(0)
+bpy.ops.wm.save_as_mainfile(filepath=str(folder/"FP.blend"))
+bpy.ops.export_scene.fbx(filepath=str(folder/"SK_FP.fbx"),object_types={"ARMATURE","MESH"},
+                         use_selection=True,add_leaf_bones=False,bake_anim=True,
+                         bake_anim_use_all_actions=True,bake_anim_simplify_factor=0,
+                         bake_anim_use_nla_strips=False,mesh_smooth_type="FACE",path_mode="STRIP")
