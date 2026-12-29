@@ -4,11 +4,15 @@ import os
 from pathlib import Path
 import unreal as u
 
-pbr = os.getenv("WR_PISTOL_DETAIL") == "PBR"
+game = os.getenv("WR_PISTOL_DETAIL") == "GAME"
+pbr = game or os.getenv("WR_PISTOL_DETAIL") == "PBR"
 detail = pbr or os.getenv("WR_PISTOL_DETAIL") == "1"
 folder = Path(__file__).resolve().parents[1] / ("build/pistol45" if detail else "build/pistol34")
 base = "/Game/Reference/PistolDetail" if detail else "/Game/Reference/Pistol"
-if pbr:
+if game:
+    folder = folder.with_name("pistol49")
+    base = "/Game/Reference/PistolOptimized"
+elif pbr:
     folder = folder.with_name("pistol47")
     base = "/Game/Reference/PistolPBR4K"
 assets = u.get_editor_subsystem(u.EditorAssetSubsystem)
@@ -41,12 +45,13 @@ def load(filename):
     return obj
 
 
-mesh = load("SM_Finish.fbx" if pbr else "SM_Detail.fbx" if detail else "SM_Stock.fbx")
+variant = "Game" if game else "Finish" if pbr else "Detail" if detail else "Stock"
+mesh = load("SM_" + variant + ".fbx")
 bounds = mesh.get_bounding_box()
 u.log(f"WR bounds {bounds.min} {bounds.max}")
 if pbr:
-    textures = [load("Finish.tga")]
-    maps = [load("Finish_N.tga"), load("Finish_ORM.tga")]
+    textures = [load(variant + ".tga")]
+    maps = [load(variant + "_N.tga"), load(variant + "_ORM.tga")]
     for tex, mode in zip(maps, [u.TextureCompressionSettings.TC_NORMALMAP, u.TextureCompressionSettings.TC_MASKS]):
         tex.set_editor_property("compression_settings", mode)
         tex.set_editor_property("srgb", False)
@@ -54,12 +59,17 @@ else:
     textures = [load("Detail.bmp")] if detail else [load(name + ".bmp") for name in ("Stock", "Restored")]
     maps = []
 for texture in textures + maps:
-    texture.set_editor_property("mip_gen_settings", u.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+    mip = u.TextureMipGenSettings
+    texture.set_editor_property("mip_gen_settings", mip.TMGS_FROM_TEXTURE_GROUP if game else mip.TMGS_NO_MIPMAPS)
+    if game:
+        # Bound first-person residency and avoid blurry startup mips.
+        texture.set_editor_property("max_texture_size", 2048)
     texture.set_editor_property("never_stream", True)
     assets.save_loaded_asset(texture, False)
     u.log(f"WR {texture.get_name()} {texture.blueprint_get_size_x()}")
     if pbr:
-        assert texture.blueprint_get_size_x() == texture.blueprint_get_size_y() == 4096
+        assert texture.blueprint_get_size_x() == texture.blueprint_get_size_y()
+        assert texture.blueprint_get_size_x() in ((2048, 4096) if game else (4096,))
 data = json.loads((folder / "pistol.json").read_text())
 vertices = [(z, x, y) for part in data["parts"] for x, y, z in part["positions"]]
 for fn, bound in [(min, bounds.min), (max, bounds.max)]:
@@ -196,6 +206,19 @@ def studio(texture, view, location, fov, reference=False):
     assert levels.save_current_level()
     u.log("WR saved " + path)
 
+
+if game:
+    editor = u.get_editor_subsystem(u.StaticMeshEditorSubsystem)
+    options = u.StaticMeshReductionOptions()
+    options.auto_compute_lod_screen_size = False
+    options.reduction_settings = [
+        u.StaticMeshReductionSettings(percent_triangles=ratio, screen_size=screen)
+        for ratio, screen in [(1., 1.), (.45, .32), (.15, .12)]]
+    editor.set_lods(mesh, options)
+    assert editor.get_lod_count(mesh) == 3
+    u.log("WR LOD vertices " + str([editor.get_number_verts(mesh, i) for i in range(3)]))
+    mesh.set_material(0, material(textures[0]))
+    assets.save_loaded_asset(mesh, False)
 
 for texture in textures:
     if detail:
