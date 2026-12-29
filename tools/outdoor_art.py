@@ -1,12 +1,19 @@
 """Blender 4.5. Build a visual shell aligned to the unchanged #57 collision."""
 import bpy
 import json
+import sys
 import numpy as np
 from pathlib import Path
 from collections import defaultdict
 from functools import lru_cache
 
 root = Path(__file__).resolve().parents[1]/"build"
+refine = "--sculpt" in sys.argv
+output = root/("sculpt61" if refine else "art59")
+output.mkdir(exist_ok=True)
+if refine:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    import outdoor_profiles as profiles
 data = json.loads((root/"level57/scene.json").read_text())
 m = data["matrix"]
 groups = defaultdict(list)
@@ -40,6 +47,8 @@ def sculpt(mat,src,n):
     weights,tri = grid(n)
     pts = weights@src
     pos = pts[:,:,:3]
+    if refine and mat in profiles.profiles:
+        pos += profiles.rounded(mat,src,weights)
     x,y,z = pos.transpose(2,0,1)
     u,v = pts[:,:,3:].transpose(2,0,1)
     if mat in ("mount","stone","skaly"):
@@ -72,6 +81,8 @@ def sculpt(mat,src,n):
         normal = np.cross(src[:,1,:3]-src[:,0,:3],src[:,2,:3]-src[:,0,:3])
         normal /= np.maximum(1,np.linalg.norm(normal,axis=1))[:,None]
         height = np.clip((shade-105)/92,0,1)*3.4
+        if refine:
+            height = profiles.relief(lum,u,v)
         height *= np.clip(weights.min(1)*45,0,1)
         pos += normal[:,None,:]*height[:,:,None]
     elif mat.startswith("discobol") or mat=="stat_oblom":
@@ -97,6 +108,21 @@ for mat,faces in groups.items():
         group,n = "Relief",88
     if mat.startswith("discobol") or mat=="stat_oblom":
         group,n = "Fragments",7
+    if refine:
+        if mat=="grav_002":
+            continue
+        if mat=="fronton_01":
+            batches["Moulding"].append(("plint_02",*profiles.pediment(src)))
+        if mat in ("statuya","leo1"):
+            group,n = "Figures",7
+        if mat in ("kap_001","kol_008"):
+            group,n = "Capitals",6
+        if mat=="stones_oblom":
+            group,n = "Fragments",8
+        if mat=="baza_bar":
+            n = 128
+        if mat=="stone":
+            n = 12
     batches[group].append((mat,*sculpt(mat,src,n)))
 
 for name,items in batches.items():
@@ -104,7 +130,8 @@ for name,items in batches.items():
     vertices,faces,slots = [],[],[]
     start = 0
     for k,(mat,points,indices) in enumerate(items):
-        mesh.materials.append(bpy.data.materials.new("M_"+mat))
+        label = "M_"+mat
+        mesh.materials.append(bpy.data.materials.get(label) or bpy.data.materials.new(label))
         vertices.append(points)
         faces.append(indices+start)
         slots.extend([k]*len(indices))
@@ -121,7 +148,7 @@ for name,items in batches.items():
     bpy.context.scene.collection.objects.link(obj)
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
-    if name!="Architecture":
+    if name!="Architecture" or refine:
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.mesh.remove_doubles(threshold=.005)
@@ -131,9 +158,17 @@ for name,items in batches.items():
             mod.factor = .55
             mod.iterations = 4
             bpy.ops.object.modifier_apply(modifier=mod.name)
-        if name!="Relief":
-            bpy.ops.object.shade_smooth_by_angle(angle=.8)
+        if refine and name=="Architecture":
+            bevel = obj.modifiers.new("Worn edges","BEVEL")
+            bevel.width = 1.6
+            bevel.segments = 3
+            bevel.limit_method = "ANGLE"
+            bevel.angle_limit = .65
+            bevel.harden_normals = True
+            bpy.ops.object.modifier_apply(modifier=bevel.name)
+        elif name!="Relief" or refine:
+            bpy.ops.object.shade_smooth_by_angle(angle=1.16 if refine else .8)
     print(name,len(mesh.polygons),flush=True)
-    bpy.ops.export_scene.fbx(filepath=str(root/"art59"/(name+".fbx")),use_selection=True,
+    bpy.ops.export_scene.fbx(filepath=str(output/(name+".fbx")),use_selection=True,
                              axis_forward="-Y",axis_up="Z",bake_anim=False,path_mode="STRIP")
     obj.select_set(False)

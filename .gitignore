@@ -43,3 +43,4 @@ build/
 !/engine/WillRock/Config/DefaultEngine.ini
 !/engine/WillRock/Config/DefaultGame.ini
 !/engine/WillRock/Play.cmd
+/tools/__pycache__/
