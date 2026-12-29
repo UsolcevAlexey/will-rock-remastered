@@ -70,3 +70,31 @@ At the same 1920×1080 temple viewpoint the #14 grip obscured the curled fingers
 Idle motion can shift these readings by several pixels. At recoil the fingers remained visible and a casing appeared above and to the right. The shot frame catches the casing in flight, too late to measure the exact flash origin or emission time.
 
 The converter checks the muzzle face against tip on obj19 and the top of the port against shell_source on obj15. In null97 space the native targets are approximately (1.76, 11.51, 28.96) and (2.04, 12.98, 9.47). Each reference stays on its own animated parent. Local distance checks guard against drift in the fitted geometry. The original event markers still drive the game. These checks cover the fixed export and do not guarantee clearance in every animation.
+
+## UE5 static reference (#34)
+
+Use an isolated clean copy of the tested game build, the local #30 HD PCT,
+Blender 4.5 and the built 5.9 editor project. Run from the repository root
+with a fresh build/pistol34 directory name and an empty /Game/Reference/Pistol
+package. The scripts check the three input hashes. Existing UE assets and maps
+are reused on rerun. Keep exports, screenshots and Content local.
+
+~~~powershell
+node tools/export-stock.mjs build/wrtest/dg build/stock30.pct build/pistol34
+& 'C:/Program Files/Blender Foundation/Blender 4.5/blender.exe' --background --factory-startup --python-exit-code 1 --python tools/stock_blender.py -- build/pistol34
+$scriptPath = (Resolve-Path tools/stock_ue.py).Path.Replace('\','/')
+& 'E:/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' (Resolve-Path engine/WillRock/WillRock.uproject).Path -unattended -NoLiveCoding -d3d12 -RenderOffscreen "-ExecutePythonScript=$scriptPath"
+.\tools\preview-stock.cmd Side Stock
+.\tools\preview-stock.cmd Side Restored
+~~~
+
+Use Oblique as the first argument for the second camera. Both variants use
+one static mesh, identical lights and a diffuse texture (512 or 1024 square).
+Mipmaps and streaming are disabled for close inspection. No runtime tuning
+is implied. The five template parts have 598 triangles in Blender. Corner
+UVs are preserved with a V flip for Blender. The reflected Blender basis
+requires reversed winding. Template coordinates relative to null97 become
+UE (Z,X,Y), with one cm per unit for comparison only. UE checks both bounds
+and the position and orientation of tip and shell_source. Sockets use unit
+scale. Hands, animation, physical calibration and player integration remain
+separate work.

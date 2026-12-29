@@ -1,0 +1,146 @@
+"""Import local reference assets into a dedicated UE package."""
+import json
+from pathlib import Path
+import unreal as u
+
+folder = Path(__file__).resolve().parents[1] / "build/pistol34"
+base = "/Game/Reference/Pistol"
+assets = u.get_editor_subsystem(u.EditorAssetSubsystem)
+tools = u.AssetToolsHelpers.get_asset_tools()
+actors = u.get_editor_subsystem(u.EditorActorSubsystem)
+levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
+
+
+def load(filename):
+    path = base + "/" + Path(filename).stem
+    if not assets.does_asset_exist(path):
+        task = u.AssetImportTask()
+        task.filename = str(folder / filename)
+        task.destination_path = base
+        task.automated = True
+        task.save = True
+        if filename.endswith(".fbx"):
+            options = u.FbxImportUI()
+            options.import_materials = False
+            options.import_textures = False
+            options.static_mesh_import_data.combine_meshes = True
+            options.static_mesh_import_data.auto_generate_collision = False
+            options.static_mesh_import_data.generate_lightmap_u_vs = False
+            task.options = options
+        tools.import_asset_tasks([task])
+        u.log("WR imported " + str(task.imported_object_paths))
+    obj = assets.load_asset(path)
+    if not obj:
+        raise RuntimeError(path)
+    return obj
+
+
+mesh = load("SM_Stock.fbx")
+bounds = mesh.get_bounding_box()
+u.log(f"WR bounds {bounds.min} {bounds.max}")
+textures = [load(name + ".bmp") for name in ("Stock", "Restored")]
+for texture in textures:
+    texture.set_editor_property("mip_gen_settings", u.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+    texture.set_editor_property("never_stream", True)
+    assets.save_loaded_asset(texture, False)
+    u.log(f"WR {texture.get_name()} {texture.blueprint_get_size_x()}")
+data = json.loads((folder / "pistol.json").read_text())
+vertices = [(z, x, y) for part in data["parts"] for x, y, z in part["positions"]]
+for fn, bound in [(min, bounds.min), (max, bounds.max)]:
+    expected = u.Vector(*[fn(row) for row in zip(*vertices)])
+    assert (expected - bound).length() < 0.001
+for name, marker in data["markers"].items():
+    x, y, z = marker["origin"]
+    position = u.Vector(z, x, y)
+    axes = [u.Vector(c, a, b) for a, b, c in marker["axes"]]
+    rotation = u.MathLibrary.make_rot_from_xy(axes[2], axes[0])
+    socket = mesh.find_socket(name)
+    if not socket:
+        socket = u.new_object(u.StaticMeshSocket, outer=mesh)
+        socket.set_editor_property("socket_name", name)
+        socket.set_editor_property("relative_location", position)
+        socket.set_editor_property("relative_rotation", rotation)
+        mesh.add_socket(socket)
+    assert (mesh.find_socket(name).get_editor_property("relative_location") - position).length() < .001
+    actual = socket.get_editor_property("relative_rotation")
+    assert (u.MathLibrary.get_forward_vector(actual) - axes[2].normal()).length() < .001
+    assert (u.MathLibrary.get_right_vector(actual) - axes[0].normal()).length() < .001
+    u.log(f"WR socket {name} {position}")
+assets.save_loaded_asset(mesh, False)
+
+matlib = u.MaterialEditingLibrary
+
+
+def material(texture):
+    name = "M_" + texture.get_name()
+    path = base + "/" + name
+    if assets.does_asset_exist(path):
+        return assets.load_asset(path)
+    mat = tools.create_asset(name, base, u.Material, u.MaterialFactoryNew())
+    sample = matlib.create_material_expression(mat, u.MaterialExpressionTextureSample, -500, 0)
+    sample.set_editor_property("texture", texture)
+    assert matlib.connect_material_property(sample, "RGB", u.MaterialProperty.MP_BASE_COLOR)
+    matlib.recompile_material(mat)
+    assets.save_loaded_asset(mat, False)
+    return mat
+
+
+def spawn(cls, loc):
+    return actors.spawn_actor_from_class(cls, u.Vector(*loc))
+
+
+def backdrop():
+    path = base + "/M_Backdrop"
+    if assets.does_asset_exist(path):
+        mat = assets.load_asset(path)
+    else:
+        mat = tools.create_asset("M_Backdrop", base, u.Material, u.MaterialFactoryNew())
+        mat.set_editor_property("shading_model", u.MaterialShadingModel.MSM_UNLIT)
+        color = matlib.create_material_expression(mat, u.MaterialExpressionConstant3Vector, -300, 0)
+        color.set_editor_property("constant", u.LinearColor(.055, .074, .1, 1))
+        assert matlib.connect_material_property(color, "", u.MaterialProperty.MP_EMISSIVE_COLOR)
+        matlib.recompile_material(mat)
+        assets.save_loaded_asset(mat, False)
+    wall = actors.spawn_actor_from_object(assets.load_asset("/Engine/BasicShapes/Cube"), u.Vector(0, 60, 0))
+    wall.set_actor_scale3d(u.Vector(30, .01, 30))
+    wall.static_mesh_component.set_cast_shadow(False)
+    wall.static_mesh_component.set_material(0, mat)
+
+
+def studio(texture, view, location, fov):
+    path = base + "/" + view + texture.get_name()
+    if assets.does_asset_exist(path):
+        return
+    mat = material(texture)
+    assert levels.new_level(path)
+    backdrop()
+    gun = actors.spawn_actor_from_object(mesh, u.Vector(0, 0, 0))
+    gun.static_mesh_component.set_material(0, mat)
+    camera = spawn(u.CameraActor, location)
+    aim = u.MathLibrary.find_look_at_rotation(u.Vector(*location), u.Vector(11, 1.8, 3))
+    camera.set_actor_rotation(aim, False)
+    camera.set_editor_property("auto_activate_for_player", u.AutoReceiveInput.PLAYER0)
+    camera.camera_component.set_field_of_view(fov)
+    settings = camera.camera_component.get_editor_property("post_process_settings")
+    for key, value in [("auto_exposure_min_brightness", 1.0), ("auto_exposure_max_brightness", 1.0),
+                       ("auto_exposure_bias", 0.0), ("vignette_intensity", .35)]:
+        settings.set_editor_property("override_" + key, True)
+        settings.set_editor_property(key, value)
+    camera.camera_component.set_editor_property("post_process_settings", settings)
+    spawn(u.PlayerStart, (-300, -300, -300))
+    for pitch, yaw, intensity, color in [
+        (-45, 70, 5, (255, 242, 222)), (-25, -100, 4, (177, 210, 255)),
+        (20, 15, 2, (220, 227, 255))]:
+        light = spawn(u.DirectionalLight, (0, 0, 100))
+        light.set_actor_rotation(u.Rotator(pitch=pitch, yaw=yaw, roll=0), False)
+        component = light.get_component_by_class(u.DirectionalLightComponent)
+        component.set_mobility(u.ComponentMobility.MOVABLE)
+        component.set_editor_property("intensity", float(intensity))
+        component.set_editor_property("light_color", u.Color(*color, 255))
+    assert levels.save_current_level()
+    u.log("WR saved " + path)
+
+
+for texture in textures:
+    studio(texture, "Side", (-23, -78, 20), 32)
+    studio(texture, "Oblique", (-62, -42, 19), 39)
