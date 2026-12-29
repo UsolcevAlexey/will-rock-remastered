@@ -48,12 +48,26 @@ void AWRRangePlayer::BeginPlay()
 {
     Super::BeginPlay();
     bReel = FParse::Param(FCommandLine::Get(),TEXT("WRGameplayReel"));
-    if (GetWorld()->GetMapName().EndsWith(TEXT("OutdoorStart")))
+    const bool bArt = GetWorld()->GetMapName().EndsWith(TEXT("OutdoorArt"));
+    if (bArt || GetWorld()->GetMapName().EndsWith(TEXT("OutdoorStart")))
     {
         // Calibrated against a two-second forward run from start_pos.
         GetCharacterMovement()->MaxWalkSpeed = 1045;
         Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
         Camera->PostProcessSettings.AutoExposureBias = -0.6f;
+        if (bArt)
+        {
+            auto& Look = Camera->PostProcessSettings;
+            Look.bOverride_DynamicGlobalIlluminationMethod = true;
+            Look.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::Lumen;
+            Look.bOverride_ReflectionMethod = true;
+            Look.ReflectionMethod = EReflectionMethod::Lumen;
+            Look.bOverride_LumenFinalGatherQuality = true;
+            Look.LumenFinalGatherQuality = 2.f;
+            Look.bOverride_WhiteTemp = true;
+            Look.WhiteTemp = 6900.f;
+            Look.AutoExposureBias = -.25f;
+        }
         bOutdoorReplay = FParse::Param(FCommandLine::Get(),TEXT("WROutdoorReplay"));
     }
     Arms->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Reference/FP53/SK_FP.SK_FP")));
@@ -130,7 +144,9 @@ void AWRRangePlayer::Tick(float Dt)
         bJump = bShoot = bReload = false;
         if (Frame>=0 && Frame<240)
         {
-            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Outdoor%04d.png"),Frame),false,false);
+            const bool bArt = GetWorld()->GetMapName().EndsWith(TEXT("OutdoorArt"));
+            if (bArt && Frame==60) PC->ConsoleCommand(TEXT("r.LumenScene.DumpStats 1"));
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s%04d.png"),bArt ? TEXT("Art") : TEXT("Outdoor"),Frame),false,false);
             if (Frame%30==0 || Frame==239)
                 UE_LOG(LogTemp,Display,TEXT("WR outdoor frame=%d %s grounded=%d"),Frame,*GetActorLocation().ToString(),int32(GetCharacterMovement()->IsMovingOnGround()));
         }
