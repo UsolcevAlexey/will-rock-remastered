@@ -88,6 +88,19 @@ private:
     void LoadMachine();
     void PlayMachine(EMachine Next);
     void TickMachine(float Dt,bool Attack);
+    UPROPERTY() TObjectPtr<USkeletalMesh> CrossbowModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> BowClips;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> BowSounds;
+    enum class EBow { Rest, Move, Release, Replace, Lower, Raise, Refill, Cock, LowerEmpty, Off };
+    EBow Bow = EBow::Off;
+    static constexpr int32 BoltCapacity = 7; // Six visible spares and one on the rail.
+    int32 Bolts = BoltCapacity;
+    float BowTime = 0;
+    float BaseFov = 90;
+    bool bBowZoom = false;
+    void LoadCrossbow();
+    void PlayBow(EBow Next);
+    void TickBow(float Dt,bool Attack,bool ReloadPressed,bool AimHeld);
     void Shoot();
     void PlayClip(EClip Next);
 };

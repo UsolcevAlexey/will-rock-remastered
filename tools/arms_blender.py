@@ -28,7 +28,8 @@ def pose(frame):
 shovel = "--shovel" in sys.argv
 shotgun = "--shotgun" in sys.argv
 machine = "--machine" in sys.argv
-if shovel or shotgun or machine:
+crossbow = "--crossbow" in sys.argv
+if shovel or shotgun or machine or crossbow:
     # Use the same camera-space transform as the Colt.
     bones = json.loads((folder.parent/"pistol53/arms.json").read_text())["bones"]
 rest = pose(0)
@@ -36,18 +37,59 @@ bones = data["bones"]
 basis = Matrix(((0,0,1,0),(-1,0,0,0),(0,1,0,0),(0,0,0,1))) @ rest["null97"].inverted()
 
 
-bpy.ops.wm.open_mainfile(filepath=str(folder / "Parts.blend"), load_ui=False)
-scene = bpy.context.scene
-scene.render.fps = 60
-scene.unit_settings.scale_length = .01
-parts = [o for o in scene.objects if o.type == "MESH"]
 mirror = Matrix.Diagonal((1,-1,1,1))
 camera = mirror @ basis
 bind = pose(None)
 inverse = {}
 hide = {}
 
+if crossbow:
+    initial = {k:camera @ v for k,v in pose(0).items()}
+    # Recover the two flexible limbs from the template's joint-local samples.
+    for limb in data["limbs"]:
+        pts = np.array(limb["bind"]).reshape(-1,3)
+        for i in sorted(set(t[0] for v in limb["vertices"] for t in v if t[1]>.00001)):
+            samples = [(k,p) for k,v in enumerate(limb["vertices"]) for j,w,p in v if j==i and w>.00001]
+            idx,values = zip(*samples)
+            X = np.c_[pts[list(idx)],np.ones(len(idx))]
+            solution = np.linalg.lstsq(X,values,rcond=None)[0]
+            assert np.max(abs(X@solution-values)) < .00001
+            inverse[names[i]] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
+    if "--study" in sys.argv:
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name("crossbow_blender.py")),
+                       init_globals=dict(folder=folder,initial=initial,data=data,names=names))
+        raise SystemExit(0)
+
+bpy.ops.wm.open_mainfile(filepath=str(folder / "Parts.blend"), load_ui=False)
+scene = bpy.context.scene
+scene.render.fps = 60
+scene.unit_settings.scale_length = .01
+parts = [o for o in scene.objects if o.type == "MESH"]
 for obj in parts:
+    if crossbow:
+        if obj.vertex_groups:
+            # Convert the rounded, posed surface back to the limb bind frame.
+            matrices = [initial[g.name] @ inverse[g.name] for g in obj.vertex_groups]
+            for v in obj.data.vertices:
+                total = sum(g.weight for g in v.groups)
+                assert total>0
+                for g in v.groups:
+                    g.weight /= total
+                m = sum((matrices[g.group]*g.weight for g in v.groups),Matrix.Identity(4)*0)
+                v.co = m.inverted() @ v.co
+        else:
+            name = obj.name
+            inverse[name] = initial[name].inverted()
+            if name in {f"cyl{i}" for i in range(1,7)}:
+                # A rotated non-uniform cable stretch cannot be decomposed
+                # after baking its starting orientation into the vertices.
+                obj.data.transform(inverse[name])
+                inverse[name] = Matrix.Identity(4)
+            obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
+            if any(b["name"]==name and "visible" in b for b in bones):
+                hide[name] = name
+        continue
     if shotgun or machine:
         name = obj.name
         local = Matrix(((0,0,1,0),(1,0,0,0),(0,1,0,0),(0,0,0,1)))
@@ -119,8 +161,10 @@ for arm in data["arms"]:
         assert np.max(abs(X@solution-target)) < .00001
         name = names[i]
         inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
-        if not (shovel or shotgun or machine) and i >= 42:
+        if not (shovel or shotgun or machine or crossbow) and i >= 42:
             hide[name] = "null92_1_3"
+        if crossbow and arm["name"].startswith("RUKA_PR"):
+            hide[name] = arm["name"]
         group = obj.vertex_groups.new(name=name)
         for k,w,p in samples:
             group.add([k],w,"REPLACE")

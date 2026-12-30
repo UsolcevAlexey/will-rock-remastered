@@ -4,7 +4,8 @@ import bpy, json, sys
 import numpy as np
 
 machine = '--machine' in sys.argv
-folder = Path(__file__).resolve().parents[1]/'build'/('machine75' if machine else 'shotgun74')
+crossbow = '--crossbow' in sys.argv
+folder = Path(__file__).resolve().parents[1]/'build'/('crossbow76' if crossbow else 'machine75' if machine else 'shotgun74')
 bpy.ops.wm.open_mainfile(filepath=str(folder/'FP.blend'),load_ui=False)
 actor = bpy.data.objects['Armature']
 view = bpy.data.objects['ViewModel']
@@ -26,8 +27,37 @@ for c in clips:
         assert np.isfinite(pose).all()
         poses[name].append(pose)
     print(name,length+1,'keys per channel')
-np.testing.assert_allclose(poses['TAKE_OFF'],poses['PUT_ON'][::-1],atol=.0001)
-if machine:
+if not crossbow:
+    np.testing.assert_allclose(poses['TAKE_OFF'],poses['PUT_ON'][::-1],atol=.0001)
+if crossbow:
+    tracks = json.loads((folder/'arms.json').read_text())['bones']
+    assert len(poses)==9
+    indices = {b.name:i for i,b in enumerate(actor.pose.bones)}
+    for side in ['jnt1_7','jnt4_7']:
+        assert np.ptp([p[indices[side]] for p in poses['SHOOT']],axis=0).max()>1
+    # Compare each moving cable terminal to the center of the original cam.
+    for i in range(1,7):
+        name = f'cyl{i}'
+        wheel = 'pCylinder24' if i<=3 else 'pCylinder24_1'
+        def vertices(key):
+            j = view.vertex_groups[key].index
+            return np.array([v.co[:] for v in view.data.vertices if v.groups[0].group==j])
+        cable = vertices(name)
+        wheel_pts = vertices(wheel)
+        terminal = np.r_[cable[-12:].mean(0),1]
+        hub = np.r_[(wheel_pts.max(0)+wheel_pts.min(0))/2,1]
+        distances = [np.linalg.norm(p[indices[name]]@terminal-p[indices[wheel]]@hub)
+                     for frames in poses.values() for p in frames]
+        # Endpoints lie inside the cam rim (radius 2.33).
+        assert min(distances)>1.9 and max(distances)<2.33
+        print(name,'terminal offset',min(distances),max(distances))
+    for clip in clips:
+        for i,p in enumerate(poses[clip['name']]):
+            for b in tracks:
+                if 'visible' in b:
+                    joint = 'RHAND' if b['name'].startswith('RUKA_PR') else b['name']
+                    assert (p[indices[joint]][0,3]>-450)==bool(b['visible'][clip['start']+i][0])
+elif machine:
     body = actor.pose.bones.keys().index('bmerge3325_2')
     for part in ('bmerge3324','revol618'):
         index = actor.pose.bones.keys().index(part)
