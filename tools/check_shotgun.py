@@ -1,0 +1,53 @@
+"""Check all local actions, reverse draw, weights and optional static LOD candidates."""
+from pathlib import Path
+import bpy, json
+import numpy as np
+
+folder = Path(__file__).resolve().parents[1]/'build/shotgun74'
+bpy.ops.wm.open_mainfile(filepath=str(folder/'FP.blend'),load_ui=False)
+actor = bpy.data.objects['Armature']
+view = bpy.data.objects['ViewModel']
+scene = bpy.context.scene
+clips = json.loads((folder/'arms.json').read_text())['clips']
+assert set(bpy.data.actions.keys()) == {c['name'] for c in clips}
+assert all(1<=len(v.groups)<=4 and abs(sum(g.weight for g in v.groups)-1)<.001 for v in view.data.vertices)
+poses = {}
+for c in clips:
+    name = c['name']
+    action = bpy.data.actions[name]
+    actor.animation_data.action = action
+    length = abs(c['stop']-c['start'])
+    assert tuple(action.frame_range)==(0,length)
+    poses[name] = []
+    for k in range(length+1):
+        scene.frame_set(k)
+        pose = np.array([np.array(b.matrix) for b in actor.pose.bones])
+        assert np.isfinite(pose).all()
+        poses[name].append(pose)
+    print(name,length+1,'keys per channel')
+np.testing.assert_allclose(poses['TAKE_OFF'],poses['PUT_ON'][::-1],atol=.0001)
+lever = actor.pose.bones.keys().index('shotgun_fin24')
+body = actor.pose.bones.keys().index('shotgun_fin_1')
+for name in ('SHOOT','RECHARGE'):
+    relative = [np.linalg.inv(p[body]) @ p[lever] for p in poses[name]]
+    print(name,'relative lever travel',np.ptp(relative,axis=0).max())
+print('Animation checks passed')
+bpy.ops.wm.open_mainfile(filepath=str(folder/'Parts.blend'),load_ui=False)
+parts = list(bpy.context.scene.objects)
+for o in parts:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.join()
+obj = bpy.context.object
+before = np.array(obj.bound_box)
+for level,ratio in enumerate((1,.48,.42)):
+    if level:
+        mod = obj.modifiers.new('Simplify','DECIMATE')
+        mod.ratio = ratio
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.context.view_layer.update()
+    assert len(obj.data.uv_layers)==1
+    assert np.max(abs(before-np.array(obj.bound_box)))<.05
+    print('LOD',level,len(obj.data.loop_triangles))
+    bpy.ops.export_scene.fbx(filepath=str(folder/f'Study_LOD{level}.fbx'),object_types={'MESH'},
+                             mesh_smooth_type='FACE',bake_anim=False,path_mode='STRIP')

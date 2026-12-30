@@ -7,10 +7,15 @@ import unreal as u
 folder = Path(__file__).resolve().parents[1]/"build/pistol51"
 base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
-shovel = os.getenv("WR_SHOVEL73") == "1"
-colt = os.getenv("WR_COLT87") == "1" and not shovel
-weapon = colt or shovel
-if shovel:
+shotgun = os.getenv("WR_SHOTGUN74") == "1"
+shovel = os.getenv("WR_SHOVEL73") == "1" and not shotgun
+colt = os.getenv("WR_COLT87") == "1" and not (shovel or shotgun)
+weapon = colt or shovel or shotgun
+if shotgun:
+    base = "/Game/Reference/Shotgun74"
+    folder = folder.with_name("shotgun74")
+    detail = True
+elif shovel:
     base = "/Game/Reference/Shovel73"
     folder = folder.with_name("shovel73")
     detail = True
@@ -94,7 +99,7 @@ for mat in ([metal] if weapon else [metal,skin]):
     mat.set_editor_property("used_with_skeletal_mesh",True)
     lib.recompile_material(mat)
     assets.save_loaded_asset(mat,False)
-weapon_slot = "Shovel" if shovel else "Pistol"
+weapon_slot = "Shotgun" if shotgun else "Shovel" if shovel else "Pistol"
 slots = list(mesh.get_editor_property("materials"))
 for slot in slots:
     name = str(slot.get_editor_property("material_slot_name"))
@@ -153,7 +158,10 @@ for clip in json.loads((folder/"arms.json").read_text())["clips"]:
 
 if weapon:
     assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == {weapon_slot,"Sleeves"}
-    if shovel:
-        for name in ("wpn_shovel_swipe","wpn_shovel_hit_body","wpn_shovel_hit_wall"):
-            assert load(str(folder.parent/"wrtest/dg/sounds"/(name+".wav")))
-    u.log("WR Shovel73 ready" if shovel else "WR Colt87 ready")
+    if shotgun or shovel:
+        prefix = "wpn_shotgun_" if shotgun else "wpn_shovel_"
+        sounds = sorted((folder.parent/"wrtest/dg/sounds").glob(prefix+"*.wav"))
+        assert len(sounds)==(7 if shotgun else 3)
+        for sound in sounds:
+            assert load(str(sound))
+    u.log("WR Colt87 ready" if colt else "WR "+base.split("/")[-1]+" ready")
