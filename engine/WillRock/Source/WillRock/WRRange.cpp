@@ -98,6 +98,7 @@ void AWRRangePlayer::BeginPlay()
     LoadShotgun();
     LoadMachine();
     LoadCrossbow();
+    LoadBomb();
     Shot = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_shoot.wpn_colt_shoot"));
     Reload = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_recharge.wpn_colt_recharge"));
     PlayClip(Idle);
@@ -265,12 +266,29 @@ void AWRRangePlayer::Tick(float Dt)
     AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::Y),Right);
     if (bJump) Jump(); else StopJumping();
 
+    TickThrownBomb(Dt);
     if (ShovelModel && PC->WasInputKeyJustPressed(EKeys::One)) WantedWeapon = 1;
     if (PC->WasInputKeyJustPressed(EKeys::Two)) WantedWeapon = 2;
     if (ShotgunModel && PC->WasInputKeyJustPressed(EKeys::Three)) WantedWeapon = 3;
     if (MachineModel && PC->WasInputKeyJustPressed(EKeys::Four)) WantedWeapon = 4;
     if (CrossbowModel && PC->WasInputKeyJustPressed(EKeys::Five)) WantedWeapon = 5;
-    const bool CanEquip = Shovel==EShovel::Off && Shotgun==EShotgun::Off && Machine==EMachine::Off && Bow==EBow::Off && Clip<=Run;
+    if (BombModel && BombCount && PC->WasInputKeyJustPressed(EKeys::Zero)) WantedWeapon = 10;
+    const bool CanEquip = Shovel==EShovel::Off && Shotgun==EShotgun::Off && Machine==EMachine::Off &&
+        Bow==EBow::Off && Bomb==EBomb::Off && Clip<=Run;
+    if (CanEquip && WantedWeapon==10)
+    {
+        Arms->SetSkeletalMeshAsset(BombModel);
+        PlayBomb(EBomb::Raise);
+        Flash->SetIntensity(0);
+        bPendingReload = bHit = false;
+        SinceShot = 10;
+    }
+    if (Bomb!=EBomb::Off)
+    {
+        TickBomb(Dt,bShoot);
+        ++Frame;
+        return;
+    }
     if (CanEquip && WantedWeapon==5)
     {
         Arms->SetSkeletalMeshAsset(CrossbowModel);
@@ -393,13 +411,18 @@ void AWRRangeHUD::DrawHUD()
             }
         }
     };
+    if (P->BurstAge<.32f) Burst(P->BurstPosition,125*(1-P->BurstAge/.32f),45);
     if (P->Shovel!=AWRRangePlayer::EShovel::Off) return;
     const bool HasBow = P->Bow!=AWRRangePlayer::EBow::Off;
     if (!HasBow && Age<.06f) Burst(P->Flash->GetComponentLocation(),90*(1-Age*10),39);
     if (P->bHit && Age<.14f) Burst(P->Impact,32*(1-Age*6),12);
     DrawRect(FLinearColor(0,0,0,.64f),2*X-212*S,35*S,178*S,60*S);
     const bool HasShotgun = P->Shotgun!=AWRRangePlayer::EShotgun::Off;
-    const int32 Rounds = HasBow ? P->Bolts : P->Machine!=AWRRangePlayer::EMachine::Off ? P->MachineRounds : HasShotgun ? P->Shells : P->Ammo;
+    int32 Rounds = P->Ammo;
+    if (P->Bomb!=AWRRangePlayer::EBomb::Off) Rounds = P->BombCount;
+    else if (HasBow) Rounds = P->Bolts;
+    else if (P->Machine!=AWRRangePlayer::EMachine::Off) Rounds = P->MachineRounds;
+    else if (HasShotgun) Rounds = P->Shells;
     DrawText(FString::Printf(TEXT("- / %02d"),Rounds),Gold,2*X-190*S,41*S,nullptr,3*S);
     if (P->Shotgun==AWRRangePlayer::EShotgun::Load)
         DrawRect(Gold,2*X-212*S,95*S,178*S*P->ShotgunTime/2.f,4*S);

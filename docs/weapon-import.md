@@ -129,3 +129,39 @@ R to refill. Seven bolts, range traces, damage, zoom strength and the sound
 event assignments are provisional. The original animation controls the bolt
 visibility within each action. Persistent magazine depletion, projectile
 flight, pickups, runtime LOD switching and play verification remain open.
+
+## Bomb (#77)
+
+Use the separate local game copy and the FP53 sleeve dependency. The original
+first-person model has two rigid animated shell parts; the art pass smooths
+the visible contours, preserves the original markings and colors, and retains
+the local joint animation and hand grip. No game-derived files are committed.
+
+1. Run node tools/bomb.mjs and python tools/bomb_maps.py from the repository
+   root. The local atlas supplies the original markings; the three 4096-square
+   PBR maps stay under build/bomb77.
+2. Run Blender 4.5 in background mode with --python-exit-code 1 and
+   --python tools/bomb_blender.py. Compare the matching studio stills in
+   build/bomb77, including closed and open poses.
+3. Copy build/pistol53/Arm.dds into build/bomb77. Run Blender with
+   --python tools/arms_blender.py -- --detail --bomb build/bomb77, then
+   --python tools/check_shotgun.py -- --bomb. Verify seven source actions,
+   visibility keys, hand contact, static LOD studies and the separate visual prop.
+4. Build WillRockEditor. Run tools/arms_ue.py with WR_BOMB77=1 in a fresh
+   /Game/Reference/Bomb77 import destination. In a separate editor session,
+   run tools/verify_bomb77.py to validate the saved assets.
+5. Set WR_BOMB_DIR=build/bomb77 and run node --test tests/bomb.test.mjs for
+   the local animation and visibility contract.
+
+Local evidence: 29,204 triangles in the static detail study, 14,016 and 5,886
+in the reduced studies, and 4,087 in the separate visual prop. All seven
+animation checks passed; the three 4K maps, both material slots, all seven
+saved sequences, the static mesh and three local sound effects were verified
+on reload. The editor build succeeded.
+
+In WRRangeMode, slot 0 selects the model, with the source visibility keys
+driving the handoff to a scripted visual-only prop. The local inventory,
+visual motion and effects timing are prototype choices; they are not a claim
+of matching original game mechanics. No gameplay launch was performed.
+Pickup/ammo integration, real campaign behavior, damage, runtime LOD switching
+and in-play verification remain open. Keep imported assets and images local.
