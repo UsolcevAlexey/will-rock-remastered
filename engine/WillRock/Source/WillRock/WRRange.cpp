@@ -93,6 +93,7 @@ void AWRRangePlayer::BeginPlay()
         }
         Clips.Add(Seq);
     }
+    LoadShovel();
     Shot = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_shoot.wpn_colt_shoot"));
     Reload = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_recharge.wpn_colt_recharge"));
     PlayClip(Idle);
@@ -260,6 +261,20 @@ void AWRRangePlayer::Tick(float Dt)
     AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::Y),Right);
     if (bJump) Jump(); else StopJumping();
 
+    if (ShovelModel && Shovel==EShovel::Off && Clip<=Run && PC->WasInputKeyJustPressed(EKeys::One))
+    {
+        Arms->SetSkeletalMeshAsset(ShovelModel);
+        PlayShovel(EShovel::Raise);
+        Flash->SetIntensity(0);
+        bPendingReload = bHit = false;
+    }
+    if (Shovel!=EShovel::Off)
+    {
+        SinceShot += Dt;
+        TickShovel(Dt,bShoot,PC->IsInputKeyDown(EKeys::Two) || PC->WasInputKeyJustPressed(EKeys::Two));
+        ++Frame;
+        return;
+    }
     if (bReload && Clip<EmptyReload && Ammo<Capacity) bPendingReload = true;
     SinceShot += Dt;
     Phase += Dt;
@@ -327,6 +342,7 @@ void AWRRangeHUD::DrawHUD()
             }
         }
     };
+    if (P->Shovel!=AWRRangePlayer::EShovel::Off) return;
     if (Age<.06f) Burst(P->Flash->GetComponentLocation(),90*(1-Age*10),39);
     if (P->bHit && Age<.14f) Burst(P->Impact,32*(1-Age*6),12);
     DrawRect(FLinearColor(0,0,0,.64f),2*X-212*S,35*S,178*S,60*S);

@@ -22,6 +22,21 @@ build/shovel73/Shovel.blend includes the embedded atlas and procedural
 materials. The paired PNGs use the same studio rig for both versions.
 The source comparison uses the diffuse texture in Blender studio light.
 
-This is an editable art model. Material baking, LODs, pickup mesh and
-first-person action integration remain separate work. Keep all local
-templates, generated assets and renders outside Git.
+## Optimized first-person shovel
+
+Run tools/shovel_pbr.py in Blender after the art pass. The original bitmap
+provides the markings. Procedural grain and wear augment the source in a
+4096-square color map, DirectX normal map and packed ORM. The optimized
+Parts.blend and pbr-* comparison renders share the original camera setup.
+Copy Arm.dds from build/pistol53 to build/shovel73. Use Blender with
+--python tools/arms_blender.py -- --detail --shovel build/shovel73.
+The camera basis uses build/pistol53/arms.json. The five template clips
+include a reversed PUT_ON range. The importer requires the FP53 sleeve
+material. Set WR_SHOVEL73=1 for tools/arms_ue.py in the editor process.
+Use a fresh /Game/Reference/Shovel73 destination as imports skip existing assets.
+
+In WRRangeMode select the shovel with 1 and Colt with 2. Left mouse swings.
+The clip durations follow the source. Contact at 0.35 seconds, 185 cm reach
+and one Colt-equivalent damage event are provisional. Check timing, contact
+and grip in play when requested. World pickup and distance LODs remain open.
+Keep all local assets and renders outside Git.

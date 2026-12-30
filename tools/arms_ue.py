@@ -7,8 +7,14 @@ import unreal as u
 folder = Path(__file__).resolve().parents[1]/"build/pistol51"
 base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
-colt = os.getenv("WR_COLT87") == "1"
-if colt:
+shovel = os.getenv("WR_SHOVEL73") == "1"
+colt = os.getenv("WR_COLT87") == "1" and not shovel
+weapon = colt or shovel
+if shovel:
+    base = "/Game/Reference/Shovel73"
+    folder = folder.with_name("shovel73")
+    detail = True
+elif colt:
     base = "/Game/Reference/FP87"
     folder = folder.with_name("colt87")
     detail = True
@@ -46,8 +52,8 @@ def load(file):
 
 
 mesh = load("SK_FP.fbx")
-texture = load("Game.tga" if colt else "Hands.tga" if detail else "Arm.png")
-material_name = "M_FP" if colt else "M_Arm"
+texture = load("Game.tga" if weapon else "Hands.tga" if detail else "Arm.png")
+material_name = "M_FP" if weapon else "M_Arm"
 
 texture.set_editor_property("never_stream", True)
 assets.save_loaded_asset(texture, False)
@@ -63,7 +69,7 @@ if not assets.does_asset_exist(base+"/"+material_name):
              u.MaterialSamplerType.SAMPLERTYPE_NORMAL, [("RGB","NORMAL")]),
             (650, "_ORM", u.TextureCompressionSettings.TC_MASKS,
              u.MaterialSamplerType.SAMPLERTYPE_MASKS, [("G","ROUGHNESS"),("R","AMBIENT_OCCLUSION")])]:
-            tex = load(("Game" if colt else "Hands")+suffix+".tga")
+            tex = load(("Game" if weapon else "Hands")+suffix+".tga")
             tex.set_editor_property("compression_settings", mode)
             tex.set_editor_property("srgb",False)
             tex.set_editor_property("never_stream",True)
@@ -71,7 +77,7 @@ if not assets.does_asset_exist(base+"/"+material_name):
             sample = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,y)
             sample.set_editor_property("texture",tex)
             sample.set_editor_property("sampler_type",sampler)
-            if colt and suffix == "_ORM":
+            if weapon and suffix == "_ORM":
                 links.append(("B","METALLIC"))
             for pin, prop in links:
                 assert lib.connect_material_property(sample,pin,getattr(u.MaterialProperty,"MP_"+prop))
@@ -81,17 +87,18 @@ skin = assets.load_asset(base+"/"+material_name)
 if not assets.does_asset_exist(base+"/M_FP"):
     assets.duplicate_asset("/Game/Reference/PistolOptimized/M_Game",base+"/M_FP")
 metal = assets.load_asset(base+"/M_FP")
-if colt:
+if weapon:
     skin = assets.load_asset("/Game/Reference/FP53/M_Arm")
 assert metal and skin
-for mat in ([metal] if colt else [metal,skin]):
+for mat in ([metal] if weapon else [metal,skin]):
     mat.set_editor_property("used_with_skeletal_mesh",True)
     lib.recompile_material(mat)
     assets.save_loaded_asset(mat,False)
+weapon_slot = "Shovel" if shovel else "Pistol"
 slots = list(mesh.get_editor_property("materials"))
 for slot in slots:
     name = str(slot.get_editor_property("material_slot_name"))
-    slot.set_editor_property("material_interface",{"Pistol":metal,"Sleeves":skin}[name])
+    slot.set_editor_property("material_interface",{weapon_slot:metal,"Sleeves":skin}[name])
 mesh.set_editor_property("materials",slots)
 assets.save_loaded_asset(mesh,False)
 
@@ -108,7 +115,7 @@ def preview(clip):
     rate = seconds*1000/clip["ms"]
     u.log(f"WR {name} {seconds} rate {rate}")
     assert seconds > 0
-    if colt:
+    if weapon:
         return
     path = base+"/View_"+name
     if assets.does_asset_exist(path):
@@ -144,6 +151,9 @@ def preview(clip):
 for clip in json.loads((folder/"arms.json").read_text())["clips"]:
     preview(clip)
 
-if colt:
-    assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == {"Pistol","Sleeves"}
-    u.log("WR Colt87 ready")
+if weapon:
+    assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == {weapon_slot,"Sleeves"}
+    if shovel:
+        for name in ("wpn_shovel_swipe","wpn_shovel_hit_body","wpn_shovel_hit_wall"):
+            assert load(str(folder.parent/"wrtest/dg/sounds"/(name+".wav")))
+    u.log("WR Shovel73 ready" if shovel else "WR Colt87 ready")
