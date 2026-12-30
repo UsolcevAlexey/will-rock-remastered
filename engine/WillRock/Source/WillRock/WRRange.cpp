@@ -1,4 +1,5 @@
 #include "WRRange.h"
+#include "Misc/PackageName.h"
 #include "WRCanyonAir.h"
 #include "WRMinotaur.h"
 #include "Engine/Texture2D.h"
@@ -75,12 +76,14 @@ void AWRRangePlayer::BeginPlay()
         }
         bOutdoorReplay = FParse::Param(FCommandLine::Get(),TEXT("WROutdoorReplay"));
     }
-    Arms->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Reference/FP53/SK_FP.SK_FP")));
+    const TCHAR* Rig = FPackageName::DoesPackageExist(TEXT("/Game/Reference/FP87/SK_FP")) ? TEXT("FP87") : TEXT("FP53");
+    const FString MeshPath = FString::Printf(TEXT("/Game/Reference/%s/SK_FP.SK_FP"),Rig);
+    Arms->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr,*MeshPath));
     Arms->SetAnimationMode(EAnimationMode::AnimationSingleNode);
     Arms->AddTickPrerequisiteActor(this);
     for (const TCHAR* Name : {TEXT("IDLE"),TEXT("RUN"),TEXT("SHOOT"),TEXT("PREPARE_TO_SHOOT"),TEXT("RECHARGE"),TEXT("FORCE_RECHARGE")})
     {
-        FString Path = FString::Printf(TEXT("/Game/Reference/FP53/SK_FPArmature_%s.SK_FPArmature_%s"),Name,Name);
+        FString Path = FString::Printf(TEXT("/Game/Reference/%s/SK_FPArmature_%s.SK_FPArmature_%s"),Rig,Name,Name);
         UAnimSequence* Seq = LoadObject<UAnimSequence>(nullptr,*Path);
         if (!Seq || !Arms->GetSkeletalMeshAsset() || Arms->GetSkeletalMeshAsset()->GetSkeleton()!=Seq->GetSkeleton())
         {

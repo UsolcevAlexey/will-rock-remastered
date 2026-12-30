@@ -7,7 +7,12 @@ import unreal as u
 folder = Path(__file__).resolve().parents[1]/"build/pistol51"
 base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
-if detail:
+colt = os.getenv("WR_COLT87") == "1"
+if colt:
+    base = "/Game/Reference/FP87"
+    folder = folder.with_name("colt87")
+    detail = True
+elif detail:
     base = "/Game/Reference/FP53"
     folder = folder.with_name("pistol53")
 assets = u.get_editor_subsystem(u.EditorAssetSubsystem)
@@ -41,13 +46,14 @@ def load(file):
 
 
 mesh = load("SK_FP.fbx")
-texture = load("Hands.tga" if detail else "Arm.png")
+texture = load("Game.tga" if colt else "Hands.tga" if detail else "Arm.png")
+material_name = "M_FP" if colt else "M_Arm"
 
 texture.set_editor_property("never_stream", True)
 assets.save_loaded_asset(texture, False)
 lib = u.MaterialEditingLibrary
-if not assets.does_asset_exist(base+"/M_Arm"):
-    skin = tools.create_asset("M_Arm",base,u.Material,u.MaterialFactoryNew())
+if not assets.does_asset_exist(base+"/"+material_name):
+    skin = tools.create_asset(material_name,base,u.Material,u.MaterialFactoryNew())
     node = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,0)
     node.set_editor_property("texture",texture)
     assert lib.connect_material_property(node,"RGB",u.MaterialProperty.MP_BASE_COLOR)
@@ -57,7 +63,7 @@ if not assets.does_asset_exist(base+"/M_Arm"):
              u.MaterialSamplerType.SAMPLERTYPE_NORMAL, [("RGB","NORMAL")]),
             (650, "_ORM", u.TextureCompressionSettings.TC_MASKS,
              u.MaterialSamplerType.SAMPLERTYPE_MASKS, [("G","ROUGHNESS"),("R","AMBIENT_OCCLUSION")])]:
-            tex = load("Hands"+suffix+".tga")
+            tex = load(("Game" if colt else "Hands")+suffix+".tga")
             tex.set_editor_property("compression_settings", mode)
             tex.set_editor_property("srgb",False)
             tex.set_editor_property("never_stream",True)
@@ -65,16 +71,20 @@ if not assets.does_asset_exist(base+"/M_Arm"):
             sample = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,y)
             sample.set_editor_property("texture",tex)
             sample.set_editor_property("sampler_type",sampler)
+            if colt and suffix == "_ORM":
+                links.append(("B","METALLIC"))
             for pin, prop in links:
                 assert lib.connect_material_property(sample,pin,getattr(u.MaterialProperty,"MP_"+prop))
     lib.recompile_material(skin)
     assets.save_loaded_asset(skin,False)
-skin = assets.load_asset(base+"/M_Arm")
+skin = assets.load_asset(base+"/"+material_name)
 if not assets.does_asset_exist(base+"/M_FP"):
     assets.duplicate_asset("/Game/Reference/PistolOptimized/M_Game",base+"/M_FP")
 metal = assets.load_asset(base+"/M_FP")
+if colt:
+    skin = assets.load_asset("/Game/Reference/FP53/M_Arm")
 assert metal and skin
-for mat in (metal,skin):
+for mat in ([metal] if colt else [metal,skin]):
     mat.set_editor_property("used_with_skeletal_mesh",True)
     lib.recompile_material(mat)
     assets.save_loaded_asset(mat,False)
@@ -93,10 +103,13 @@ def spawn(cls,location):
 def preview(clip):
     name = clip["name"]
     sequence = assets.load_asset(base+"/SK_FPArmature_"+name)
+    assert sequence.get_editor_property("skeleton")==mesh.get_editor_property("skeleton")
     seconds = sequence.get_play_length()
     rate = seconds*1000/clip["ms"]
     u.log(f"WR {name} {seconds} rate {rate}")
     assert seconds > 0
+    if colt:
+        return
     path = base+"/View_"+name
     if assets.does_asset_exist(path):
         return
@@ -130,3 +143,7 @@ def preview(clip):
 
 for clip in json.loads((folder/"arms.json").read_text())["clips"]:
     preview(clip)
+
+if colt:
+    assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == {"Pistol","Sleeves"}
+    u.log("WR Colt87 ready")
