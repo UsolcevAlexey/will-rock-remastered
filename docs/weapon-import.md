@@ -67,3 +67,32 @@ fires and R reloads. The template supplies action timing. Six shells, eight
 traces, spread, damage, idle interval and shell sound timing are prototype
 choices. Gameplay verification, pickup integration and runtime LODs remain
 open. Verify switching, muzzle alignment, reload and contact in play on request.
+
+## Machine gun (#75)
+
+Use the separate local source tree and FP53 dependencies from the shotgun
+workflow. This is pwp_mcg (slot 4), distinct from the minigun in slot 9.
+
+1. Run `node tools/machine.mjs` to check the view model, item and ammo
+   templates. The last two are checked for references only.
+2. Run `python tools/shotgun_maps.py --machine` with NumPy. The 512-square
+   w_pul_tx source provides the colors and markings. Procedural metal wear
+   and wood grain extend them to 4096-square base color, DirectX normal and
+   packed occlusion, roughness and metallic maps.
+3. Run Blender with `--python tools/machine_blender.py` for three matching
+   pairs of studio renders and Parts.blend in build/machine75. The original
+   first-person mesh has open surfaces. The new jacket, pan and grip use
+   reconstructed faces and UVs mapped to the corresponding atlas regions.
+4. Copy build/pistol53/Arm.dds into build/machine75. Run Blender with
+   `--python tools/arms_blender.py -- --detail --machine build/machine75`
+   followed by `--python tools/check_shotgun.py -- --machine`. Check the
+   five actions, weights, moving parts and three static LOD candidates.
+5. Build WillRockEditor. Run tools/arms_ue.py with WR_MACHINE75=1 and a
+   fresh /Game/Reference/Machine75 destination. Look for WR Machine75 ready.
+   All generated content and original audio stay local.
+
+In WRRangeMode select 4 and hold left mouse to fire. The template has a
+100 ms shooting action and no separate reload. The test pool of 100 rounds,
+shot interval based on clip duration, single hit damage, shell cue timing
+and Water actor tag are prototype choices. Check transitions, effects and
+audio in play on request. Pickup integration and runtime LODs remain open.

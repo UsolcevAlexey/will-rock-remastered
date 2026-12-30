@@ -1,8 +1,10 @@
-"""Generate local DirectX PBR maps for the original shotgun UVs."""
+"""Generate local DirectX PBR maps for the original shotgun or machine gun UVs."""
 from pathlib import Path
+import sys
 import numpy as np
 
-folder = Path(__file__).resolve().parents[1]/'build/shotgun74'
+machine = '--machine' in sys.argv
+folder = Path(__file__).resolve().parents[1]/'build'/('machine75' if machine else 'shotgun74')
 # Native BGR rows in the local bitmap are bottom-up and sRGB encoded.
 src = np.fromfile(folder/'stock.bmp',np.uint8,offset=54).reshape(512,512,3)[::-1,:,::-1]/255.
 rng = np.random.default_rng(74)
@@ -30,6 +32,11 @@ for start in range(0,size,128):
     fore = (x>293)&(x<365)&(y<218)
     wood = stock|fore
     blue = (x>=371)&(x<=504)&(y<420)
+    if machine:
+        stock = (x>331)&(y>394)&(x<483)&(rgb[:,:,0]>rgb[:,:,2])
+        fore = (x>438)&(y>74)&(y<190)&(rgb[:,:,0]>rgb[:,:,2])
+        wood = stock|fore
+        blue = (x<160)&(y<398)
     # Follow the length of each board. Warp grain around the wrist of the stock.
     along = np.where(fore,y,x)
     across = np.where(fore,x,y+.21*x)
@@ -45,6 +52,12 @@ for start in range(0,size,128):
     # highlight is subdued so actual lighting supplies the reflection.
     steel = rgb*np.where(blue,.42,.84)[:,:,None]+np.where(blue,.135,.043)[:,:,None]
     steel += grain[:,:,None]
+    if machine:
+        # Keep the worn gray jacket and blue magazine distinct.
+        stripe = np.sin(.085*y+.65*np.sin(x*.31))*.014
+        line = np.maximum(0,np.cos(.93*x+1.4*np.sin(y*.038))-.97)
+        steel += np.where(blue,.047+stripe-line,.032)[:,:,None]*[.58,.81,1]
+        steel += (np.maximum(0,grit-1.6)*.026)[:,:,None]
     walnut = rgb*[.93,.85,.80]+(.045+pores)[:,:,None]*[1,.77,.57]
     color[rows] = pack(np.where(wood[:,:,None],walnut,steel))
     height[rows] = np.where(wood,lum*2.4+pores*3,lum*1.6+grit*.026+.014*brush-2*scratch)
@@ -60,7 +73,9 @@ for i in range(0,size,128):
 # Reserve unpainted areas below the barrel strip for fittings.
 for k,t in enumerate((.042,.19,.34,.57,.69)):
     region = np.s_[3816:4032,3000+k*192:3160+k*192]
-    color[region] = pack(t+rng.normal(0,.014,(216,160,1)))
+    if machine:
+        region = np.s_[3752:3824,3336+k*144:3464+k*144]
+    color[region] = pack(t+rng.normal(0,.014,(*color[region].shape[:2],1)))
     normal[region] = [128,128,255]
     orm[region] = [245,98 if k else 210,218 if k else 18]
 for name,arr in [('Game',color),('Game_N',normal),('Game_ORM',orm)]:

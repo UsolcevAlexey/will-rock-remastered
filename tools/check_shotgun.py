@@ -1,9 +1,10 @@
 """Check all local actions, reverse draw, weights and optional static LOD candidates."""
 from pathlib import Path
-import bpy, json
+import bpy, json, sys
 import numpy as np
 
-folder = Path(__file__).resolve().parents[1]/'build/shotgun74'
+machine = '--machine' in sys.argv
+folder = Path(__file__).resolve().parents[1]/'build'/('machine75' if machine else 'shotgun74')
 bpy.ops.wm.open_mainfile(filepath=str(folder/'FP.blend'),load_ui=False)
 actor = bpy.data.objects['Armature']
 view = bpy.data.objects['ViewModel']
@@ -26,11 +27,23 @@ for c in clips:
         poses[name].append(pose)
     print(name,length+1,'keys per channel')
 np.testing.assert_allclose(poses['TAKE_OFF'],poses['PUT_ON'][::-1],atol=.0001)
-lever = actor.pose.bones.keys().index('shotgun_fin24')
-body = actor.pose.bones.keys().index('shotgun_fin_1')
-for name in ('SHOOT','RECHARGE'):
-    relative = [np.linalg.inv(p[body]) @ p[lever] for p in poses[name]]
-    print(name,'relative lever travel',np.ptp(relative,axis=0).max())
+if machine:
+    body = actor.pose.bones.keys().index('bmerge3325_2')
+    for part in ('bmerge3324','revol618'):
+        index = actor.pose.bones.keys().index(part)
+        relative = [np.linalg.inv(p[body]) @ p[index] for p in poses['SHOOT']]
+        assert np.ptp(relative,axis=0).max()>.001
+    actor.animation_data.action = bpy.data.actions['IDLE']
+    scene.frame_set(0)
+    mesh = view.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    verts = np.array([v.co[:] for v in mesh.vertices if v.groups[0].group==view.vertex_groups['revol618'].index])
+    print("Muzzle",verts[verts[:,0] > verts[:,0].max()-2].mean(0))
+else:
+    lever = actor.pose.bones.keys().index('shotgun_fin24')
+    body = actor.pose.bones.keys().index('shotgun_fin_1')
+    for name in ('SHOOT','RECHARGE'):
+        relative = [np.linalg.inv(p[body]) @ p[lever] for p in poses[name]]
+        print(name,'relative lever travel',np.ptp(relative,axis=0).max())
 print('Animation checks passed')
 bpy.ops.wm.open_mainfile(filepath=str(folder/'Parts.blend'),load_ui=False)
 parts = list(bpy.context.scene.objects)

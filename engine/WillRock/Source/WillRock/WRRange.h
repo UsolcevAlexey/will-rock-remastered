@@ -78,6 +78,16 @@ private:
     void PlayShotgun(EShotgun Next);
     void TickShotgun(float Dt,bool Attack,bool Recharge);
     void Blast();
+    UPROPERTY() TObjectPtr<USkeletalMesh> MachineModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> MachineClips;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> MachineSounds;
+    enum class EMachine { Rest, Move, Shot, Lower, Raise, Off };
+    EMachine Machine = EMachine::Off;
+    float MachineTime = 0;
+    int32 MachineRounds = 100; // Local test pool until campaign pickups are available.
+    void LoadMachine();
+    void PlayMachine(EMachine Next);
+    void TickMachine(float Dt,bool Attack);
     void Shoot();
     void PlayClip(EClip Next);
 };

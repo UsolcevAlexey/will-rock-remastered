@@ -96,6 +96,7 @@ void AWRRangePlayer::BeginPlay()
     ColtModel = Arms->GetSkeletalMeshAsset();
     LoadShovel();
     LoadShotgun();
+    LoadMachine();
     Shot = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_shoot.wpn_colt_shoot"));
     Reload = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_recharge.wpn_colt_recharge"));
     PlayClip(Idle);
@@ -266,7 +267,21 @@ void AWRRangePlayer::Tick(float Dt)
     if (ShovelModel && PC->WasInputKeyJustPressed(EKeys::One)) WantedWeapon = 1;
     if (PC->WasInputKeyJustPressed(EKeys::Two)) WantedWeapon = 2;
     if (ShotgunModel && PC->WasInputKeyJustPressed(EKeys::Three)) WantedWeapon = 3;
-    const bool CanEquip = Shovel==EShovel::Off && Shotgun==EShotgun::Off && Clip<=Run;
+    if (MachineModel && PC->WasInputKeyJustPressed(EKeys::Four)) WantedWeapon = 4;
+    const bool CanEquip = Shovel==EShovel::Off && Shotgun==EShotgun::Off && Machine==EMachine::Off && Clip<=Run;
+    if (CanEquip && WantedWeapon==4)
+    {
+        Arms->SetSkeletalMeshAsset(MachineModel);
+        PlayMachine(EMachine::Raise);
+        bPendingReload = bHit = false;
+        SinceShot = 10;
+    }
+    if (Machine!=EMachine::Off)
+    {
+        TickMachine(Dt,bShoot);
+        ++Frame;
+        return;
+    }
     if (CanEquip && WantedWeapon==3)
     {
         Arms->SetSkeletalMeshAsset(ShotgunModel);
@@ -366,7 +381,8 @@ void AWRRangeHUD::DrawHUD()
     if (P->bHit && Age<.14f) Burst(P->Impact,32*(1-Age*6),12);
     DrawRect(FLinearColor(0,0,0,.64f),2*X-212*S,35*S,178*S,60*S);
     const bool HasShotgun = P->Shotgun!=AWRRangePlayer::EShotgun::Off;
-    DrawText(FString::Printf(TEXT("- / %02d"),HasShotgun ? P->Shells : P->Ammo),Gold,2*X-190*S,41*S,nullptr,3*S);
+    const int32 Rounds = P->Machine!=AWRRangePlayer::EMachine::Off ? P->MachineRounds : HasShotgun ? P->Shells : P->Ammo;
+    DrawText(FString::Printf(TEXT("- / %02d"),Rounds),Gold,2*X-190*S,41*S,nullptr,3*S);
     if (P->Shotgun==AWRRangePlayer::EShotgun::Load)
         DrawRect(Gold,2*X-212*S,95*S,178*S*P->ShotgunTime/2.f,4*S);
     if (P->Clip>=AWRRangePlayer::EmptyReload)

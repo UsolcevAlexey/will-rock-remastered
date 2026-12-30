@@ -27,7 +27,8 @@ def pose(frame):
 
 shovel = "--shovel" in sys.argv
 shotgun = "--shotgun" in sys.argv
-if shovel or shotgun:
+machine = "--machine" in sys.argv
+if shovel or shotgun or machine:
     # Use the same camera-space transform as the Colt.
     bones = json.loads((folder.parent/"pistol53/arms.json").read_text())["bones"]
 rest = pose(0)
@@ -47,12 +48,14 @@ inverse = {}
 hide = {}
 
 for obj in parts:
-    if shotgun:
+    if shotgun or machine:
         name = obj.name
         local = Matrix(((0,0,1,0),(1,0,0,0),(0,1,0,0),(0,0,0,1)))
-        # All parts were authored in the same local frame. Retain each
-        # original pivot and sample the articulated lever separately.
-        to_joint = bind[name].inverted() @ bind["shotgun_fin_1"] @ local.inverted()
+        # Recover each part's pivot from the common weapon frame.
+        root_part = "bmerge3325_2" if machine else "shotgun_fin_1"
+        if machine:
+            local[2][1] = 4.878715/3.96
+        to_joint = bind[name].inverted() @ bind[root_part] @ local.inverted()
         transform = camera @ pose(0)[name] @ to_joint
         obj.data.transform(transform)
         inverse[name] = to_joint @ transform.inverted()
@@ -116,7 +119,7 @@ for arm in data["arms"]:
         assert np.max(abs(X@solution-target)) < .00001
         name = names[i]
         inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
-        if not (shovel or shotgun) and i >= 42:
+        if not (shovel or shotgun or machine) and i >= 42:
             hide[name] = "null92_1_3"
         group = obj.vertex_groups.new(name=name)
         for k,w,p in samples:
