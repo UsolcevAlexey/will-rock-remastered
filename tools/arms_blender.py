@@ -25,7 +25,12 @@ def pose(frame):
     return world
 
 
+shovel = "--shovel" in sys.argv
+if shovel:
+    # Use the same camera-space transform as the Colt.
+    bones = json.loads((folder.parent/"pistol53/arms.json").read_text())["bones"]
 rest = pose(0)
+bones = data["bones"]
 basis = Matrix(((0,0,1,0),(-1,0,0,0),(0,1,0,0),(0,0,0,1))) @ rest["null97"].inverted()
 
 
@@ -41,6 +46,16 @@ inverse = {}
 hide = {}
 
 for obj in parts:
+    if shovel:
+        name = "revol11_nospec_1"
+        # Blender study uses (z,x,y) in template units.
+        local = Matrix(((0,0,1,0),(1,0,0,0),(0,1,0,0),(0,0,0,1)))
+        transform = camera @ pose(0)[name] @ local.inverted()
+        obj.data.transform(transform @ obj.matrix_world)
+        obj.matrix_world = Matrix.Identity(4)
+        inverse[name] = local.inverted() @ transform.inverted()
+        obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
+        continue
     name = obj.name if obj.name in ("obj15","clip","obj_47") else "null97"
     inverse[name] = bind[name].inverted() @ bind["null97"] @ Matrix(((0,0,1,0),(-1,0,0,0),(0,1,0,0),(0,0,0,1))).inverted() @ mirror
     obj.data.transform(mirror @ obj.matrix_world)
@@ -89,7 +104,7 @@ for arm in data["arms"]:
         assert np.max(abs(X@solution-target)) < .00001
         name = names[i]
         inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
-        if i >= 42:
+        if not shovel and i >= 42:
             hide[name] = "null92_1_3"
         group = obj.vertex_groups.new(name=name)
         for k,w,p in samples:
@@ -155,7 +170,8 @@ for clip in data["clips"]:
     action.use_fake_user = True
     actor.animation_data.action = action
     previous = {}
-    for frame in range(clip["start"],clip["stop"]+1):
+    step = 1 if clip["stop"]>=clip["start"] else -1
+    for frame in range(clip["start"],clip["stop"]+step,step):
         w = pose(frame)
         for name,inv in inverse.items():
             bone = actor.pose.bones[name]
@@ -169,7 +185,7 @@ for clip in data["clips"]:
                 scale = Vector((.0001,)*3)
             bone.location, bone.rotation_quaternion, bone.scale = pos,rot,scale
             for prop in ["location","rotation_quaternion","scale"]:
-                bone.keyframe_insert(data_path=prop,frame=frame-clip["start"])
+                bone.keyframe_insert(data_path=prop,frame=abs(frame-clip["start"]))
     print("WR",action.name,action.frame_range[:])
 actor.animation_data.action = bpy.data.actions["IDLE"]
 scene.frame_start, scene.frame_end = 0,59

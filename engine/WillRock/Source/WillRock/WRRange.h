@@ -54,6 +54,16 @@ private:
     bool bHit = false;
     bool bPendingReload = false;
     FVector Impact = FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<USkeletalMesh> ColtModel;
+    UPROPERTY() TObjectPtr<USkeletalMesh> ShovelModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> ShovelClips;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> ShovelSounds;
+    enum class EShovel { Rest, Move, Swing, Lower, Raise, Off };
+    EShovel Shovel = EShovel::Off;
+    float ShovelTime = 0;
+    void LoadShovel();
+    void PlayShovel(EShovel Next);
+    void TickShovel(float Dt,bool Attack,bool Lower);
     void Shoot();
     void PlayClip(EClip Next);
 };

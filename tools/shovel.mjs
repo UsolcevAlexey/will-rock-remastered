@@ -1,3 +1,4 @@
+import {readTracks} from './skin-tracks.mjs';
 import {readTemplate} from './weapon-template.mjs';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {decode} from './texture-bc1.mjs';
@@ -5,7 +6,10 @@ import assert from 'node:assert/strict';
 
 const dir='build/shovel73',game='build/wrtest/dg';
 mkdirSync(dir,{recursive:true});
-const {nodes,child,count}=readTemplate(readFileSync(game+'/database/pwp_svl.tpl'),73);
+const tpl=readTemplate(readFileSync(game+'/database/pwp_svl.tpl'),73);
+const {nodes,child,count}=tpl;
+const tracks=readTracks(tpl,155,[0]);
+writeFileSync(dir+'/arms.json',JSON.stringify(tracks));
 function world(name,v){
   if(name==='revol11_nospec_1') return v;
   const {n,parent}=nodes.get(name);
