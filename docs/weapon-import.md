@@ -165,3 +165,40 @@ visual motion and effects timing are prototype choices; they are not a claim
 of matching original game mechanics. No gameplay launch was performed.
 Pickup/ammo integration, real campaign behavior, damage, runtime LOD switching
 and in-play verification remain open. Keep imported assets and images local.
+
+## Minigun (#78)
+
+This is a visual-only pass on the player's installed game resources. The
+first-person and pickup models are distinct original assets; the existing
+first-person silhouette, UV markings, rig hierarchy and source action timing
+are retained. No mechanical simulation or campaign behavior was introduced.
+
+1. Run node tools/minigun.mjs with the separate local reference copy. This
+   extracts the visual geometry, both hand skins and the flexible visual
+   detail, ten used source actions and the two original texture regions.
+2. Run tools/minigun_maps.py with NumPy to build a local 4K base color,
+   normal and packed ORM atlas. Original texture regions retain their UVs.
+3. In Blender 4.5 run tools/arms_blender.py with --minigun --study
+   build/minigun78 to generate matching studio stills and a conservatively
+   rounded Parts.blend. Copy build/pistol53/Arm.dds to build/minigun78 and
+   run the same script with --detail --minigun build/minigun78.
+4. Run tools/check_minigun78.py to verify the ten source action ranges,
+   normalized weights, independent visibility keys and reversed draw pose.
+   It exports three separate static LOD studies and local first-person stills.
+5. Run tools/minigun_pickup.py for the separate full-item studio comparison
+   and PickupStudy.fbx. This is a local static visual candidate, not a
+   gameplay pickup integration.
+6. Run tools/arms_ue.py with WR_MINIGUN78=1 in a renderer-enabled unattended
+   UE5 editor (no game launch), then tools/verify_minigun78.py in a fresh
+   editor session. The saved skeleton, two material assignments, three 4K
+   maps, ten clips and eight local non-musical effects are checked.
+7. Set WR_MINIGUN_DIR=build/minigun78 and run node --test
+   tests/minigun.test.mjs for the local source visual contract.
+
+Local verification: primary detail study 6,167 triangles; static candidates
+2,960 and 1,242 triangles. Full-item visual study 11,506 triangles.
+All ten Blender animation checks, Win64 Development Editor build and saved UE5 asset reload passed.
+The visual studies and original sound effects stay local. Slot 9 in WRRangeMode selects a labeled visual-only animation preview.
+Left mouse plays the source animation loop, and R plays the inspection action.
+Gameplay behavior, actual pickup/ammo integration and runtime LOD switching
+remain separate; no gameplay launch or weapon balancing was performed.
