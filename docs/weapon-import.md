@@ -96,3 +96,36 @@ In WRRangeMode select 4 and hold left mouse to fire. The template has a
 shot interval based on clip duration, single hit damage, shell cue timing
 and Water actor tag are prototype choices. Check transitions, effects and
 audio in play on request. Pickup integration and runtime LODs remain open.
+
+## Sniper crossbow (#76)
+
+Reuse the separate source tree and the FP53 dependencies above. Keep the
+local outputs under build/crossbow76 and /Game/Reference/Crossbow76.
+
+1. Run `node tools/crossbow.mjs` to read the two hand skins, two flexible
+   limbs, rigid parts, visibility keys and nine clips. The item, ammo, clip
+   and projectile templates are checked separately for structure.
+2. Run `python tools/crossbow_maps.py` with NumPy. Two source images occupy
+   3072-square and 1024-square regions of one 4096-square atlas. The other
+   islands supply finishes for new geometry. The three maps contain base
+   color, DirectX normals and packed occlusion, roughness and metallic.
+3. Copy build/pistol53/Arm.dds into build/crossbow76. Run Blender 4.5 in
+   background mode with factory settings and --python-exit-code 1 for
+   each command below, from the repository root.
+   - `--python tools/arms_blender.py -- --crossbow --study build/crossbow76`
+     creates Parts.blend and three matched studio pairs. Hidden stock and
+     housing surfaces and the crank bridge are inferred from visible edges.
+   - `--python tools/arms_blender.py -- --detail --crossbow build/crossbow76`
+     binds the original actions and exports FP.blend and SK_FP.fbx.
+   - `--python tools/check_shotgun.py -- --crossbow` checks weights, limb
+     motion, visibility keys, cable terminals at the cams and three static
+     LOD candidates. The cables retain joint-local orientation for stretching.
+4. Build WillRockEditor. Run tools/arms_ue.py with WR_CROSSBOW76=1 and a
+   fresh destination. Look for WR Crossbow76 ready and verify the saved
+   assets in a new editor session.
+
+In WRRangeMode use 5 to equip, left mouse to fire, right mouse for zoom and
+R to refill. Seven bolts, range traces, damage, zoom strength and the sound
+event assignments are provisional. The original animation controls the bolt
+visibility within each action. Persistent magazine depletion, projectile
+flight, pickups, runtime LOD switching and play verification remain open.
