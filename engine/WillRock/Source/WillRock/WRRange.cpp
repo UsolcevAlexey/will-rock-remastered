@@ -93,7 +93,9 @@ void AWRRangePlayer::BeginPlay()
         }
         Clips.Add(Seq);
     }
+    ColtModel = Arms->GetSkeletalMeshAsset();
     LoadShovel();
+    LoadShotgun();
     Shot = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_shoot.wpn_colt_shoot"));
     Reload = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_recharge.wpn_colt_recharge"));
     PlayClip(Idle);
@@ -261,7 +263,24 @@ void AWRRangePlayer::Tick(float Dt)
     AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::Y),Right);
     if (bJump) Jump(); else StopJumping();
 
-    if (ShovelModel && Shovel==EShovel::Off && Clip<=Run && PC->WasInputKeyJustPressed(EKeys::One))
+    if (ShovelModel && PC->WasInputKeyJustPressed(EKeys::One)) WantedWeapon = 1;
+    if (PC->WasInputKeyJustPressed(EKeys::Two)) WantedWeapon = 2;
+    if (ShotgunModel && PC->WasInputKeyJustPressed(EKeys::Three)) WantedWeapon = 3;
+    const bool CanEquip = Shovel==EShovel::Off && Shotgun==EShotgun::Off && Clip<=Run;
+    if (CanEquip && WantedWeapon==3)
+    {
+        Arms->SetSkeletalMeshAsset(ShotgunModel);
+        PlayShotgun(EShotgun::Raise);
+        bPendingReload = bHit = false;
+        SinceShot = 10;
+    }
+    if (Shotgun!=EShotgun::Off)
+    {
+        TickShotgun(Dt,bShoot,bReload);
+        ++Frame;
+        return;
+    }
+    if (CanEquip && WantedWeapon==1)
     {
         Arms->SetSkeletalMeshAsset(ShovelModel);
         PlayShovel(EShovel::Raise);
@@ -271,7 +290,7 @@ void AWRRangePlayer::Tick(float Dt)
     if (Shovel!=EShovel::Off)
     {
         SinceShot += Dt;
-        TickShovel(Dt,bShoot,PC->IsInputKeyDown(EKeys::Two) || PC->WasInputKeyJustPressed(EKeys::Two));
+        TickShovel(Dt,bShoot,WantedWeapon!=1);
         ++Frame;
         return;
     }
@@ -346,7 +365,10 @@ void AWRRangeHUD::DrawHUD()
     if (Age<.06f) Burst(P->Flash->GetComponentLocation(),90*(1-Age*10),39);
     if (P->bHit && Age<.14f) Burst(P->Impact,32*(1-Age*6),12);
     DrawRect(FLinearColor(0,0,0,.64f),2*X-212*S,35*S,178*S,60*S);
-    DrawText(FString::Printf(TEXT("- / %02d"),P->Ammo),Gold,2*X-190*S,41*S,nullptr,3*S);
+    const bool HasShotgun = P->Shotgun!=AWRRangePlayer::EShotgun::Off;
+    DrawText(FString::Printf(TEXT("- / %02d"),HasShotgun ? P->Shells : P->Ammo),Gold,2*X-190*S,41*S,nullptr,3*S);
+    if (P->Shotgun==AWRRangePlayer::EShotgun::Load)
+        DrawRect(Gold,2*X-212*S,95*S,178*S*P->ShotgunTime/2.f,4*S);
     if (P->Clip>=AWRRangePlayer::EmptyReload)
         DrawRect(Gold,2*X-212*S,95*S,178*S*P->Phase/2.23f,4*S);
 }

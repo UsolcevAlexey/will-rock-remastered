@@ -12,7 +12,6 @@
 void AWRRangePlayer::LoadShovel()
 {
     if (!FPackageName::DoesPackageExist(TEXT("/Game/Reference/Shovel73/SK_FP"))) return;
-    ColtModel = Arms->GetSkeletalMeshAsset();
     auto* Model = LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Reference/Shovel73/SK_FP.SK_FP"));
     if (!Model) return;
     for (const TCHAR* Name : {TEXT("IDLE"),TEXT("RUN"),TEXT("SHOOT"),TEXT("TAKE_OFF"),TEXT("PUT_ON")})

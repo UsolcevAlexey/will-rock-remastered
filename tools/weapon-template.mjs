@@ -5,15 +5,16 @@ const prefix = new Map([
   ...[740,240,263,753].map(id=>[id,0]),
   ...[341,262,243,265,260,267,750,744,745,742,761].map(id=>[id,4])
 ]);
-function parse(b,start=0,limit=b.length) {
+function parse(b,start=0,limit=b.length,parentId=0) {
   const id=b.readUInt16LE(start), end=b.readUInt32LE(start+2);
   assert(end<=limit && end>=start+6);
   const children=[];
   let p=start+6;
-  if(prefix.has(id)) {
+  // Pickup LOD ranges on a node are raw records, unlike material groups.
+  if(prefix.has(id) && !(parentId===240 && id===260)) {
     p+=prefix.get(id);
     for(let i=p;i<end;) {
-      const c=parse(b,i,end);
+      const c=parse(b,i,end,id);
       children.push(c);
       i=c.end;
     }

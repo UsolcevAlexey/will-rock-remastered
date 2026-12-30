@@ -40,3 +40,30 @@ The clip durations follow the source. Contact at 0.35 seconds, 185 cm reach
 and one Colt-equivalent damage event are provisional. Check timing, contact
 and grip in play when requested. World pickup and distance LODs remain open.
 Keep all local assets and renders outside Git.
+
+## Shotgun (#74)
+
+Use the same separate local source and FP53 dependencies. Run these steps from
+the repository root. Blender steps use 4.5 in background mode with factory
+settings and --python-exit-code 1.
+
+1. Run node tools/shotgun.mjs. This validates the first-person model, pickup
+   and ammunition templates. Only the first-person geometry is exported.
+2. Run tools/shotgun_maps.py with NumPy and Python. It retains the markings of
+   shotgun01 and builds 4096-square RGB, DirectX normal and packed ORM maps.
+3. Run Blender with --python tools/shotgun_blender.py. The studio renders in
+   build/shotgun74 compare the original diffuse mesh with the PBR version.
+4. Copy build/pistol53/Arm.dds to build/shotgun74. Run Blender with
+   --python tools/arms_blender.py -- --detail --shotgun build/shotgun74
+   and then --python tools/check_shotgun.py. The latter checks all seven
+   actions, weights, reversed draw poses and bounds on three static LOD
+   candidates. They are separate FBX studies, not runtime LODs.
+5. Build WillRockEditor and run tools/arms_ue.py with WR_SHOTGUN74=1 in
+   the editor environment. Use a fresh /Game/Reference/Shotgun74 destination.
+   Check for WR Shotgun74 ready. Keep local assets out of Git.
+
+In WRRangeMode select 1 for shovel, 2 for Colt or 3 for shotgun. Left mouse
+fires and R reloads. The template supplies action timing. Six shells, eight
+traces, spread, damage, idle interval and shell sound timing are prototype
+choices. Gameplay verification, pickup integration and runtime LODs remain
+open. Verify switching, muzzle alignment, reload and contact in play on request.
