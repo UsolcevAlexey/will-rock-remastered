@@ -135,6 +135,15 @@ private:
     void LoadBazookaPreview();
     void PlayBazookaPreview(EBazookaPreview State);
     void TickBazookaPreview(float Dt,bool Animate);
+    UPROPERTY() TObjectPtr<USkeletalMesh> AcidPreviewModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> AcidPreviewClips;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> AcidPreviewSounds;
+    enum class EAcidPreview { Rest, Move, Action, Lower, Raise, Reload, ForceReload, LowerEmpty, Off };
+    EAcidPreview AcidPreview = EAcidPreview::Off;
+    float AcidTime = 0;
+    void LoadAcidPreview();
+    void PlayAcidPreview(EAcidPreview State);
+    void TickAcidPreview(float Dt,bool Animate,bool ReloadRequested,bool Alternate);
     void LoadMinigunPreview();
     void PlayMinigunPreview(EMinigunPreview State);
     void TickMinigunPreview(float Dt,bool Animate,bool Inspect);

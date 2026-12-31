@@ -9,6 +9,7 @@ base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
 # Environment selector, local folder, UE folder, material slot, sound prefix and count.
 profiles = [
+    ("WR_ACID80","acid80","Acid80","Acid","acidgun",4),
     ("WR_BAZOOKA79","bazooka79","Bazooka79","Bazooka","basooka",5),
     ("WR_MINIGUN78","minigun78","Minigun78","Minigun","minigun",8),
     ("WR_BOMB77","bomb77","Bomb77","Bomb","bomb",3),
@@ -58,7 +59,7 @@ def load(file):
                 ui.anim_sequence_import_data.set_editor_property("custom_sample_rate",60)
             else:
                 ui.static_mesh_import_data.set_editor_property("auto_generate_collision",False)
-                if weapon and prefix=="basooka":
+                if weapon and prefix in ("basooka","acidgun"):
                     ui.static_mesh_import_data.set_editor_property(
                         "normal_import_method",u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS)
             task.options = ui
@@ -109,10 +110,15 @@ for mat in ([metal] if weapon else [metal,skin]):
     mat.set_editor_property("used_with_skeletal_mesh",True)
     lib.recompile_material(mat)
     assets.save_loaded_asset(mat,False)
+assignments = {weapon_slot:metal,"Sleeves":skin}
+if weapon and prefix=="acidgun":
+    import runpy
+    acid = runpy.run_path(str(Path(__file__).with_name("acid_materials_ue.py")))
+    assignments.update(acid["materials"](base,assets,tools,load))
 slots = list(mesh.get_editor_property("materials"))
 for slot in slots:
     name = str(slot.get_editor_property("material_slot_name"))
-    slot.set_editor_property("material_interface",{weapon_slot:metal,"Sleeves":skin}[name])
+    slot.set_editor_property("material_interface",assignments[name])
 mesh.set_editor_property("materials",slots)
 assets.save_loaded_asset(mesh,False)
 
@@ -129,7 +135,7 @@ def preview(clip):
     rate = seconds*1000/clip["ms"]
     u.log(f"WR {name} {seconds} rate {rate}")
     assert seconds > 0
-    if weapon and prefix=="basooka":
+    if weapon and prefix in ("basooka","acidgun"):
         sequence.set_editor_property("rate_scale",rate)
         assets.save_loaded_asset(sequence,False)
     if weapon:
@@ -169,9 +175,12 @@ for clip in json.loads((folder/"arms.json").read_text())["clips"]:
     preview(clip)
 
 if weapon:
-    assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == {weapon_slot,"Sleeves"}
-    if prefix=="basooka":
-        for name in ["SM_Pickup","SM_Projectile","SM_Ammo"]:
+    assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == set(assignments)
+    if prefix in ("basooka","acidgun"):
+        props = ["SM_Pickup","SM_Ammo"]
+        if prefix=="basooka":
+            props.append("SM_Projectile")
+        for name in props:
             prop = load(name+".fbx")
             assert isinstance(prop,u.StaticMesh)
             prop.set_material(0,metal)

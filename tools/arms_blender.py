@@ -32,7 +32,10 @@ crossbow = "--crossbow" in sys.argv
 bomb = "--bomb" in sys.argv
 minigun = "--minigun" in sys.argv
 bazooka = "--bazooka" in sys.argv
-if shovel or shotgun or machine or crossbow or bomb or minigun or bazooka:
+acid = "--acid" in sys.argv
+# Some ACD meshes use the same source joint but have independent visibility.
+aliases = {}
+if shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid:
     # Use the same camera-space transform as the Colt.
     bones = json.loads((folder.parent/"pistol53/arms.json").read_text())["bones"]
 rest = pose(0)
@@ -52,7 +55,7 @@ inverse = {}
 hide = {}
 hide_always = {b["name"] for b in bones if "visible" in b and not any(k[0] for k in b["visible"])}
 
-if crossbow or minigun or bazooka:
+if crossbow or minigun or bazooka or acid:
     initial = {k:camera @ v for k,v in pose(1 if minigun else 0).items()}
     # Recover the two flexible limbs from the template's joint-local samples.
     for limb in data.get("limbs",[]):
@@ -64,10 +67,14 @@ if crossbow or minigun or bazooka:
             solution = np.linalg.lstsq(X,values,rcond=None)[0]
             assert np.max(abs(X@solution-values)) < .00001
             joint = "mng_visual_"+names[i] if minigun else names[i]
+            if acid:
+                aliases["hose_"+joint] = joint
+                joint = "hose_"+joint
             inverse[joint] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
     if "--study" in sys.argv:
         import runpy
-        runpy.run_path(str(Path(__file__).with_name("bazooka_blender.py" if bazooka else "minigun_blender.py" if minigun else "crossbow_blender.py")),
+        study = "acid" if acid else "bazooka" if bazooka else "minigun" if minigun else "crossbow"
+        runpy.run_path(str(Path(__file__).with_name(study+"_blender.py")),
                        init_globals=dict(folder=folder,initial=initial,data=data,names=names))
         raise SystemExit(0)
 
@@ -88,10 +95,10 @@ for obj in parts:
         obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
         hide[name] = name
         continue
-    if crossbow or minigun or bazooka:
+    if crossbow or minigun or bazooka or acid:
         if obj.vertex_groups:
             # Convert the rounded, posed surface back to the flexible mesh bind frame.
-            matrices = [initial[g.name.removeprefix("mng_visual_")] @ inverse[g.name] for g in obj.vertex_groups]
+            matrices = [initial[aliases.get(g.name,g.name.removeprefix("mng_visual_"))] @ inverse[g.name] for g in obj.vertex_groups]
             if minigun:
                 for g in obj.vertex_groups:
                     hide[g.name] = obj.name
@@ -186,8 +193,12 @@ for arm in data["arms"]:
         solution = np.linalg.lstsq(X,target,rcond=None)[0]
         assert np.max(abs(X@solution-target)) < .00001
         name = names[i]
+        if acid and arm["name"].startswith("RUKA_PR"):
+            aliases["right_"+name] = name
+            name = "right_"+name
+            hide[name] = arm["name"]
         inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
-        if not (shovel or shotgun or machine or crossbow or bomb or minigun or bazooka) and i >= 42:
+        if not (shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid) and i >= 42:
             hide[name] = "null92_1_3"
         if bomb or (crossbow and arm["name"].startswith("RUKA_PR")):
             hide[name] = arm["name"]
@@ -260,7 +271,7 @@ for clip in data["clips"]:
         w = pose(frame)
         for name,inv in inverse.items():
             bone = actor.pose.bones[name]
-            source_name = name.removeprefix("mng_visual_") if minigun else name
+            source_name = name.removeprefix("mng_visual_") if minigun else aliases.get(name,name)
             delta = camera @ w[source_name] @ inv
             pos,rot,scale = delta.decompose()
             if name in previous and previous[name].dot(rot)<0:
