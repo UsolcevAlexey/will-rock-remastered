@@ -1,6 +1,7 @@
 #include "WRRange.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/AudioComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
@@ -43,7 +44,10 @@ void AWRRangePlayer::PlayMinigunPreview(EMinigunPreview Next)
     else if (Next==EMinigunPreview::Loop) Cue=1;
     else if (Next==EMinigunPreview::End) Cue=2;
     else if (Next==EMinigunPreview::Inspect) Cue=3;
-    if (Cue!=INDEX_NONE) UGameplayStatics::PlaySound2D(this,MinigunPreviewSounds[Cue]);
+    if (IsValid(MinigunAudio) && MinigunAudio->IsPlaying())
+        MinigunAudio->FadeOut(.025f,0.f);
+    MinigunAudio = Cue==INDEX_NONE ? nullptr :
+        UGameplayStatics::SpawnSound2D(this,MinigunPreviewSounds[Cue]);
 }
 
 void AWRRangePlayer::TickMinigunPreview(float Dt,bool Animate,bool Inspect)
@@ -82,6 +86,10 @@ void AWRRangePlayer::TickMinigunPreview(float Dt,bool Animate,bool Inspect)
         else if (Animate) Next = EMinigunPreview::Begin;
         if (Next!=MngPreview) PlayMinigunPreview(Next);
     }
+    // One sound spans several visual cycles. Restart it only when it ends.
+    if (MngPreview==EMinigunPreview::Loop && Animate && WantedWeapon==9 &&
+        (!IsValid(MinigunAudio) || !MinigunAudio->IsPlaying()))
+        MinigunAudio = UGameplayStatics::SpawnSound2D(this,MinigunPreviewSounds[1]);
     const int32 Index = int32(MngPreview);
     const float Length = MinigunPreviewClips[Index]->GetPlayLength();
     const float Time = FMath::RoundToFloat(60.f*Length*MngPreviewTime/Seconds[Index])/60.f;

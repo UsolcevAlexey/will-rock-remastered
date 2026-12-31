@@ -10,7 +10,9 @@ test('local Minigun78 visual asset and animation contract',{skip:!dir},()=>{
   const pickup=JSON.parse(readFileSync(join(dir,'pickup.json'),'utf8'));
   assert.equal(parts.length,8);
   assert.equal(pickup.length,4);
-  assert.equal(clips.length,10);
+  assert.deepEqual(clips.map(c=>c.name),['IDLE','RUN','START_SHOOT','SHOOT',
+    'STOP_SHOOT','RECHARGE','TAKE_OFF','PUT_ON','SHELLS_FINISHED','FORCE_RECHARGE']);
+  assert.deepEqual(clips.map(c=>c.ms),[1996,1000,500,100,833,2833,966,966,160,2860]);
   assert(!clips.some(c=>c.name==='UNUSED'));
   const clip=name=>clips.find(c=>c.name===name);
   assert.equal(clip('PUT_ON').start,clip('TAKE_OFF').stop);

@@ -13,12 +13,13 @@ assert isinstance(mesh,u.SkeletalMesh)
 slots={str(s.get_editor_property('material_slot_name')):
        s.get_editor_property('material_interface') for s in mesh.get_editor_property('materials')}
 assert slots=={'Minigun':get('M_FP'),'Sleeves':get('M_Arm','/Game/Reference/FP53')},slots
-for name in ['IDLE','RUN','START_SHOOT','SHOOT','STOP_SHOOT','RECHARGE',
-             'TAKE_OFF','PUT_ON','SHELLS_FINISHED','FORCE_RECHARGE']:
+expected={'IDLE':59,'RUN':59,'START_SHOOT':49,'SHOOT':3,'STOP_SHOOT':25,
+              'RECHARGE':86,'TAKE_OFF':29,'PUT_ON':29,'SHELLS_FINISHED':5,'FORCE_RECHARGE':86}
+for name in expected:
     clip=get('SK_FPArmature_'+name)
     assert isinstance(clip,u.AnimSequence)
     assert clip.get_editor_property('skeleton')==mesh.get_editor_property('skeleton')
-    assert clip.get_play_length()>0,name
+    assert abs(60*clip.get_play_length()-expected[name])<.001,name
     u.log(f'WR clip {name} {clip.get_play_length():.3f}s')
 for name in ['force_recharge','recharge','shell','shoot','start_shoot',
              'stop_shoot_1','stop_shoot_2','stop_shoot']:

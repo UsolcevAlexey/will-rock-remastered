@@ -47,6 +47,11 @@ def paint(name,w,h,scale,left):
 
 paint('minigun',512,512,6,0)
 paint('minigun_ammo',128,256,8,3072)
+# Additional lip and recess islands in the unused lower atlas margin.
+for i,(rgb,rough) in enumerate([((12,15,18),176),((69,76,82),107),((151,155,153),83)]):
+    left=6*(56+i*96)
+    color[3294:3690,left:left+240]=np.clip(rgb+rng.normal(0,2,(396,240,1)),0,255)
+    orm[3294:3690,left:left+240]=[235,rough,218]
 for name,arr in [('Game',color),('Game_N',normal),('Game_ORM',orm)]:
     header=bytearray(18)
     header[2],header[13],header[15],header[16],header[17]=2,16,16,24,32

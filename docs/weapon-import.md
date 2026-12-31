@@ -195,10 +195,12 @@ are retained. No mechanical simulation or campaign behavior was introduced.
 7. Set WR_MINIGUN_DIR=build/minigun78 and run node --test
    tests/minigun.test.mjs for the local source visual contract.
 
-Local verification: primary detail study 6,167 triangles; static candidates
-2,960 and 1,242 triangles. Full-item visual study 11,506 triangles.
+Local verification: primary detail study 11,047 triangles with rounded barrel ends and
+collars. The static candidates have 5,301 and 2,226 triangles. Full-item visual study 11,506 triangles.
 All ten Blender animation checks, Win64 Development Editor build and saved UE5 asset reload passed.
 The visual studies and original sound effects stay local. Slot 9 in WRRangeMode selects a labeled visual-only animation preview.
-Left mouse plays the source animation loop, and R plays the inspection action.
+Hold the left mouse button for the repeating animation and audio preview.
+R plays the inspection action. The four preview cues use the start, loop,
+stop and reload recordings. All eight source effects are imported locally.
 Gameplay behavior, actual pickup/ammo integration and runtime LOD switching
 remain separate; no gameplay launch or weapon balancing was performed.

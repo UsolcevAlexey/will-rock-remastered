@@ -36,7 +36,13 @@ for c in clips:
         poses[name].append(pose)
     print('WR verified action',name,length+1)
 np.testing.assert_allclose(poses['TAKE_OFF'],poses['PUT_ON'][::-1],atol=.0001)
-print('WR all action poses, reverse draw and visibility verified')
+# Check rotation relative to the stationary casing, independent of hand motion.
+relative=[np.linalg.inv(frame[indexes['obj7']]) @ frame[indexes['obj3']] for frame in poses['SHOOT']]
+for start,stop in zip(relative,relative[1:]):
+    step=np.linalg.solve(start,stop)[:3,:3]
+    angle=np.degrees(np.arccos(np.clip((np.trace(step)-1)/2,-1,1)))
+    np.testing.assert_allclose(angle,15,atol=.1)
+print('WR all action poses, reverse draw, rotation and visibility verified')
 
 # Local first-person stills; no game process is launched.
 bpy.ops.object.camera_add(location=(-44.874,22.201,19.832))

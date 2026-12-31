@@ -125,6 +125,7 @@ private:
     enum class EMinigunPreview { Rest, Move, Begin, Loop, End, Inspect, Lower, Raise, Empty, ForceInspect, Off };
     EMinigunPreview MngPreview = EMinigunPreview::Off;
     float MngPreviewTime = 0;
+    UPROPERTY() TObjectPtr<class UAudioComponent> MinigunAudio;
     void LoadMinigunPreview();
     void PlayMinigunPreview(EMinigunPreview State);
     void TickMinigunPreview(float Dt,bool Animate,bool Inspect);

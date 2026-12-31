@@ -2,7 +2,7 @@
 import bpy
 import json
 from mathutils import Vector
-from math import radians
+from math import radians, sin, cos, pi, atan2
 
 parts=json.loads((folder/'minigun.json').read_text())['parts']
 flex={a['name']:a for a in data['limbs']}
@@ -120,14 +120,95 @@ nm=tree.nodes.new('ShaderNodeNormalMap')
 tree.links.new(join.outputs[0],nm.inputs['Color'])
 tree.links.new(nm.outputs[0],bs.inputs['Normal'])
 
+def round_cluster(obj,src):
+    """Interpolate original face UVs around the spinning part in its local frame."""
+    points=[Vector(v) for v in src['positions']]
+    assert len(points)==256
+    faces=[]
+    coords=[]
+    vertices=[]
+    def face(ids,uv):
+        faces.append(ids)
+        coords.append(uv)
+    # Retain the source rear collar, fastener and the painted rear faces.
+    keep={}
+    for f in src['faces']:
+        if all(i<16 or i>=208 or any(k+12<=i<k+24 for k in (16,136,160,184)) for i,t in f):
+            for i,t in f:
+                if i not in keep:
+                    keep[i]=len(vertices)
+                    vertices.append(points[i])
+            face([keep[i] for i,t in f],[src['uv'][t] for i,t in f])
+    # A raised lip and recessed dark face give each opening a visible edge.
+    # Radii are relative to each original ring, including the narrower rear band.
+    for first,n in [(k,8) for k in range(40,136,16)]+[(k,12) for k in (16,136,160,184)]:
+        top=points[first:first+n]
+        bottom=points[first+n:first+2*n]
+        c=sum(top,Vector())/n
+        length=c.z-bottom[0].z
+        r=(top[0]-c).length
+        theta=atan2(top[0].y-c.y,top[0].x-c.x)
+        steps=n*4
+        profile=([(1,.998),(.054,.998),(.045,.96),(.036,.96),(.029,1),
+                  (.009,1),(0,.96),(0,.79),(.005,.73),(.034,.72),(.035,.01)]
+                 if n==8 else [(1,.966),(.93,1),(.8,1),(.76,.99),(.24,.99),
+                               (.2,1),(.07,1),(0,.966),(0,.937),(.07,.931),(.96,.931),(1,.966)])
+        uv_edges=[]
+        for i in range(n):
+            a=first+i
+            b=first+(i+1)%n
+            corners={v:Vector(src['uv'][t]) for f in src['faces']
+                     if all(v in (a,b,a+n,b+n) for v,t in f) for v,t in f}
+            uv_edges.append([corners[v] for v in (a,b,a+n,b+n)])
+        def sample(i,h):
+            a,b,d,e=uv_edges[(i//4)%n]
+            t=i%4/4
+            return a.lerp(b,t).lerp(d.lerp(e,t),h)
+        rows=[]
+        for j,(h,rad) in enumerate(profile):
+            row=[]
+            for i in range(steps):
+                a=theta-i*2*pi/steps
+                row.append(len(vertices))
+                vertices.append(c+Vector((r*rad*cos(a),r*rad*sin(a),-length*h)))
+            if rows:
+                for i in range(steps):
+                    k=(i+1)%steps
+                    f=[row[i],row[k],rows[-1][k],rows[-1][i]]
+                    a,b,d,e=uv_edges[i//4]
+                    t=(i%4+1)/4
+                    def end(y):
+                        return a.lerp(b,t).lerp(d.lerp(e,t),y)
+                    uv=[sample(i,h),end(h),end(prev),sample(i,prev)]
+                    if n==8 and j>=6:
+                        key=[1,2,1,0,0][j-6]
+                        uv=[((64+key*96+x)/512,(557+y)/512) for x,y in [(0,0),(24,0),(24,48),(0,48)]]
+                    face(f,uv)
+            rows.append(row)
+            prev=h
+    mesh=bpy.data.meshes.new('RoundedCluster')
+    mesh.from_pydata([initial[obj.name]@p for p in vertices],[],faces)
+    layer=mesh.uv_layers.new()
+    for f,corners in zip(mesh.polygons,coords):
+        for i,(u,v) in zip(f.loop_indices,corners):
+            layer.data[i].uv=(u,1-v)
+        f.use_smooth=True
+    mesh.update()
+    mesh.set_sharp_from_angle(angle=radians(52))
+    assert not mesh.validate()
+    obj.data=mesh
+
+
 for obj,texture in objects:
+    if obj.name=='obj3':
+        round_cluster(obj,next(p for p in parts if p['name']==obj.name))
     # Remap only UV atlas locations. Retain original artwork and all source poses.
     for loop in obj.data.uv_layers.active.data:
         u,v=loop.uv
         loop.uv=(.75*u,1-.75*(1-v)) if texture==4 else (.75+.25*u,1-.5*(1-v))
     obj.data.materials.clear()
     obj.data.materials.append(pbr)
-    if obj.name not in flex:
+    if obj.name not in flex and obj.name!='obj3':
         # Cosmetic, bounded edge rounding of the existing mesh only.
         bpy.ops.object.select_all(action='DESELECT')
         obj.select_set(True)
