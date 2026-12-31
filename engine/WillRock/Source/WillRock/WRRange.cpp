@@ -100,6 +100,7 @@ void AWRRangePlayer::BeginPlay()
     LoadCrossbow();
     LoadBomb();
     LoadMinigunPreview();
+    LoadBazookaPreview();
     Shot = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_shoot.wpn_colt_shoot"));
     Reload = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_recharge.wpn_colt_recharge"));
     PlayClip(Idle);
@@ -274,9 +275,25 @@ void AWRRangePlayer::Tick(float Dt)
     if (MachineModel && PC->WasInputKeyJustPressed(EKeys::Four)) WantedWeapon = 4;
     if (CrossbowModel && PC->WasInputKeyJustPressed(EKeys::Five)) WantedWeapon = 5;
     if (BombModel && BombCount && PC->WasInputKeyJustPressed(EKeys::Zero)) WantedWeapon = 10;
+    if (BazookaPreviewModel && PC->WasInputKeyJustPressed(EKeys::Six)) WantedWeapon = 6;
     if (MinigunPreviewModel && PC->WasInputKeyJustPressed(EKeys::Nine)) WantedWeapon = 9;
     const bool CanEquip = Shovel==EShovel::Off && Shotgun==EShotgun::Off && Machine==EMachine::Off &&
-        Bow==EBow::Off && Bomb==EBomb::Off && MngPreview==EMinigunPreview::Off && Clip<=Run;
+        Bow==EBow::Off && Bomb==EBomb::Off && MngPreview==EMinigunPreview::Off &&
+        BskPreview==EBazookaPreview::Off && Clip<=Run;
+    if (CanEquip && WantedWeapon==6)
+    {
+        Arms->SetSkeletalMeshAsset(BazookaPreviewModel);
+        PlayBazookaPreview(EBazookaPreview::Raise);
+        Flash->SetIntensity(0);
+        bPendingReload = bHit = false;
+        SinceShot = 10;
+    }
+    if (BskPreview!=EBazookaPreview::Off)
+    {
+        TickBazookaPreview(Dt,bShoot);
+        ++Frame;
+        return;
+    }
     if (CanEquip && WantedWeapon==9)
     {
         Arms->SetSkeletalMeshAsset(MinigunPreviewModel);
@@ -429,7 +446,8 @@ void AWRRangeHUD::DrawHUD()
     };
     if (P->BurstAge<.32f) Burst(P->BurstPosition,125*(1-P->BurstAge/.32f),45);
     if (P->Shovel!=AWRRangePlayer::EShovel::Off) return;
-    if (P->MngPreview!=AWRRangePlayer::EMinigunPreview::Off)
+    if (P->MngPreview!=AWRRangePlayer::EMinigunPreview::Off ||
+        P->BskPreview!=AWRRangePlayer::EBazookaPreview::Off)
     {
         DrawText(TEXT("VISUAL PREVIEW"),Gold,2*X-300*S,41*S,nullptr,2*S);
         return;

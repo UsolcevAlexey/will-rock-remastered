@@ -31,7 +31,8 @@ machine = "--machine" in sys.argv
 crossbow = "--crossbow" in sys.argv
 bomb = "--bomb" in sys.argv
 minigun = "--minigun" in sys.argv
-if shovel or shotgun or machine or crossbow or bomb or minigun:
+bazooka = "--bazooka" in sys.argv
+if shovel or shotgun or machine or crossbow or bomb or minigun or bazooka:
     # Use the same camera-space transform as the Colt.
     bones = json.loads((folder.parent/"pistol53/arms.json").read_text())["bones"]
 rest = pose(0)
@@ -49,11 +50,12 @@ if bomb:
 bind = pose(None)
 inverse = {}
 hide = {}
+hide_always = {b["name"] for b in bones if "visible" in b and not any(k[0] for k in b["visible"])}
 
-if crossbow or minigun:
+if crossbow or minigun or bazooka:
     initial = {k:camera @ v for k,v in pose(1 if minigun else 0).items()}
     # Recover the two flexible limbs from the template's joint-local samples.
-    for limb in data["limbs"]:
+    for limb in data.get("limbs",[]):
         pts = np.array(limb["bind"]).reshape(-1,3)
         for i in sorted(set(t[0] for v in limb["vertices"] for t in v if t[1]>.00001)):
             samples = [(k,p) for k,v in enumerate(limb["vertices"]) for j,w,p in v if j==i and w>.00001]
@@ -65,7 +67,7 @@ if crossbow or minigun:
             inverse[joint] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
     if "--study" in sys.argv:
         import runpy
-        runpy.run_path(str(Path(__file__).with_name("minigun_blender.py" if minigun else "crossbow_blender.py")),
+        runpy.run_path(str(Path(__file__).with_name("bazooka_blender.py" if bazooka else "minigun_blender.py" if minigun else "crossbow_blender.py")),
                        init_globals=dict(folder=folder,initial=initial,data=data,names=names))
         raise SystemExit(0)
 
@@ -86,7 +88,7 @@ for obj in parts:
         obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
         hide[name] = name
         continue
-    if crossbow or minigun:
+    if crossbow or minigun or bazooka:
         if obj.vertex_groups:
             # Convert the rounded, posed surface back to the flexible mesh bind frame.
             matrices = [initial[g.name.removeprefix("mng_visual_")] @ inverse[g.name] for g in obj.vertex_groups]
@@ -158,6 +160,8 @@ node.image = img
 tree.links.new(node.outputs["Color"],tree.nodes["Principled BSDF"].inputs["Base Color"])
 
 for arm in data["arms"]:
+    if bazooka and arm["name"] in hide_always:
+        continue
     pts = np.array(arm["bind"]).reshape(-1,3)
     scale = 7.17
     mesh = bpy.data.meshes.new(arm["name"])
@@ -183,7 +187,7 @@ for arm in data["arms"]:
         assert np.max(abs(X@solution-target)) < .00001
         name = names[i]
         inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
-        if not (shovel or shotgun or machine or crossbow or bomb or minigun) and i >= 42:
+        if not (shovel or shotgun or machine or crossbow or bomb or minigun or bazooka) and i >= 42:
             hide[name] = "null92_1_3"
         if bomb or (crossbow and arm["name"].startswith("RUKA_PR")):
             hide[name] = arm["name"]
