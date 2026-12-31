@@ -13,6 +13,11 @@ export function readTracks({tree,nodes,child,count},frames,indices){
         const keys=child(t,animated);
         if(keys){
           const data=floats(keys,8);
+          if(key==='visible' && data.length===2 && data[0]===0){
+            // Some models have a single visibility key for the full timeline.
+            bone.visible=Array.from({length:frames},()=>[data[1]]);
+            continue;
+          }
           assert.equal(data.length,(width+1)*frames);
           bone[key]=Array.from({length:frames},(_,i)=>{
             const k=i*(width+1);

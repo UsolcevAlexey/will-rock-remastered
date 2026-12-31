@@ -9,6 +9,7 @@ base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
 # Environment selector, local folder, UE folder, material slot, sound prefix and count.
 profiles = [
+    ("WR_BAZOOKA79","bazooka79","Bazooka79","Bazooka","basooka",5),
     ("WR_MINIGUN78","minigun78","Minigun78","Minigun","minigun",8),
     ("WR_BOMB77","bomb77","Bomb77","Bomb","bomb",3),
     ("WR_CROSSBOW76","crossbow76","Crossbow76","Crossbow","crossbow",8),
@@ -57,6 +58,9 @@ def load(file):
                 ui.anim_sequence_import_data.set_editor_property("custom_sample_rate",60)
             else:
                 ui.static_mesh_import_data.set_editor_property("auto_generate_collision",False)
+                if weapon and prefix=="basooka":
+                    ui.static_mesh_import_data.set_editor_property(
+                        "normal_import_method",u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS)
             task.options = ui
         tools.import_asset_tasks([task])
     return assets.load_asset(path)
@@ -125,6 +129,9 @@ def preview(clip):
     rate = seconds*1000/clip["ms"]
     u.log(f"WR {name} {seconds} rate {rate}")
     assert seconds > 0
+    if weapon and prefix=="basooka":
+        sequence.set_editor_property("rate_scale",rate)
+        assets.save_loaded_asset(sequence,False)
     if weapon:
         return
     path = base+"/View_"+name
@@ -163,6 +170,12 @@ for clip in json.loads((folder/"arms.json").read_text())["clips"]:
 
 if weapon:
     assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == {weapon_slot,"Sleeves"}
+    if prefix=="basooka":
+        for name in ["SM_Pickup","SM_Projectile","SM_Ammo"]:
+            prop = load(name+".fbx")
+            assert isinstance(prop,u.StaticMesh)
+            prop.set_material(0,metal)
+            assets.save_loaded_asset(prop,False)
     if prefix=="bomb":
         flight = load("SM_Thrown.fbx")
         assert isinstance(flight,u.StaticMesh)

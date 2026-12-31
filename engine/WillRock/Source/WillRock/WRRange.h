@@ -126,6 +126,15 @@ private:
     EMinigunPreview MngPreview = EMinigunPreview::Off;
     float MngPreviewTime = 0;
     UPROPERTY() TObjectPtr<class UAudioComponent> MinigunAudio;
+    UPROPERTY() TObjectPtr<USkeletalMesh> BazookaPreviewModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> BazookaPreviewClips;
+    UPROPERTY() TObjectPtr<USoundBase> BazookaPreviewCue;
+    enum class EBazookaPreview { Rest, Move, Action, Lower, Raise, Off };
+    EBazookaPreview BskPreview = EBazookaPreview::Off;
+    float BskTime = 0;
+    void LoadBazookaPreview();
+    void PlayBazookaPreview(EBazookaPreview State);
+    void TickBazookaPreview(float Dt,bool Animate);
     void LoadMinigunPreview();
     void PlayMinigunPreview(EMinigunPreview State);
     void TickMinigunPreview(float Dt,bool Animate,bool Inspect);

@@ -204,3 +204,40 @@ R plays the inspection action. The four preview cues use the start, loop,
 stop and reload recordings. All eight source effects are imported locally.
 Gameplay behavior, actual pickup/ammo integration and runtime LOD switching
 remain separate; no gameplay launch or weapon balancing was performed.
+
+## Bazooka (#79)
+
+The first-person study uses the local pwp_bsk model. It keeps the four
+animated rigid parts and the right-hand skin. The left arm has a single
+hidden key for the full timeline. The item, ammunition and separate
+projectile studies use their own source models. The projectile study is
+scaled to the in-hand model. The ammunition study assumes metres in the
+local item frame. Placement and pickup behavior are outside this art pass.
+
+1. Run `node tools/bazooka.mjs` from the root with the separate reference
+   copy in build/wrtest/dg and the existing build/pistol53 inputs.
+2. Run `python tools/bazooka_maps.py` with NumPy. Five original regions
+   share a 4096-square atlas with padded UVs. Color, DirectX normal and
+   packed occlusion, roughness and metallic maps stay in build/bazooka79.
+3. In Blender 4.5 background mode run `tools/arms_blender.py` with
+   `-- --bazooka --study build/bazooka79`, then with
+   `-- --bazooka --detail build/bazooka79`. The first pass also renders
+   matched views and exports SM_Pickup, SM_Ammo and SM_Projectile.
+4. Run `tools/check_bazooka79.py` in Blender to check five actions, moving
+   detail, normalized weights and contact in fifteen poses. Inspect the
+   first-person stills and the three static LOD studies (20,306, 9,746
+   and 4,092 triangles in the reviewed export). Runtime LOD switching is separate.
+5. Build WillRockEditor. Set WR_BAZOOKA79=1 and run tools/arms_ue.py
+   in an unattended renderer-enabled editor with a fresh
+   /Game/Reference/Bazooka79 destination. The importer reuses existing
+   assets. Run tools/verify_bazooka79.py in a new editor session to check
+   the saved skeleton, material slots, textures, prop sizes, clip lengths,
+   playback rates and five wpn_basooka sound effects.
+6. Set WR_BAZOOKA_DIR=build/bazooka79 and run `node --test tests/*.test.mjs`
+   with the local test folders enabled.
+
+WRRangeMode slot 6 previews the original raise, idle, run, action and
+lower clips. The action uses the corresponding local sound. Flight,
+impact and water effects are imported for later event integration.
+No game launch, campaign changes or new damage behavior. Keep all
+extracted resources, generated artwork and editor assets local.
