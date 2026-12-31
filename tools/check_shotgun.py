@@ -54,10 +54,13 @@ if bomb:
         surface = BVHTree.FromPolygons(points,shell_faces)
         for hand in ('R','L') if k in (20,37,42) else ('R',):
             gap = min(surface.find_nearest(v)[3] for v,g in zip(points,groups) if g.startswith(hand))
+            assert gap<.1,(k,hand,gap)
             print('SHOOT',k,hand,'nearest contact (cm)',gap)
         if k==58:
             bounds = np.array([v[:] for v,g in zip(points,groups) if g.startswith('bomb_')])
-            print('Last visible center',(bounds.min(0)+bounds.max(0))/2)
+            center = (bounds.min(0)+bounds.max(0))/2
+            print('Last visible center',center)
+            np.testing.assert_allclose(center,[8.74685,-14.44942,23.51067],atol=.01)
 elif crossbow:
     tracks = json.loads((folder/'arms.json').read_text())['bones']
     assert len(poses)==9

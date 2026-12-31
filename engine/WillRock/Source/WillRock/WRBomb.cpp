@@ -60,10 +60,10 @@ void AWRRangePlayer::ReleaseBomb()
 
     // Local visual-only range prop. This is a scripted game animation,
     // not a simulation of the original unverified campaign mechanics.
-    if (Arms->GetBoneIndex(TEXT("bomb_down"))!=INDEX_NONE)
-        BombOrigin = Arms->GetBoneLocation(TEXT("bomb_down"));
-    else
-        BombOrigin = Camera->GetComponentLocation();
+    // The exported bones store pose deltas around the common mesh origin.
+    // Use the evaluated shell center on the final visible frame (Blender Y reversed).
+    const FVector ReleaseCenter(8.74685,14.44942,23.51067);
+    BombOrigin = Arms->GetComponentTransform().TransformPosition(ReleaseCenter);
     BombTravel = Camera->GetForwardVector()*320.f;
     FlightTime = 0;
     ThrownBomb->SetWorldLocation(BombOrigin);
@@ -103,8 +103,6 @@ void AWRRangePlayer::TickBomb(float Dt,bool Attack)
     SinceShot += Dt;
     if (Bomb==EBomb::Throw && OldTime<ReleaseAt && BombTime>=ReleaseAt)
     {
-        Arms->SetPosition(BombClips[int32(Bomb)]->GetPlayLength()*58.f/67.f,false);
-        Arms->RefreshBoneTransforms();
         ReleaseBomb();
     }
 
@@ -124,7 +122,7 @@ void AWRRangePlayer::TickBomb(float Dt,bool Attack)
                 if (WantedWeapon==10) WantedWeapon = 2;
                 PlayBomb(EBomb::Empty);
             }
-            else PlayBomb(WantedWeapon==10 ? EBomb::Next : EBomb::Lower);
+            else PlayBomb(WantedWeapon==10 ? EBomb::Next : EBomb::Empty);
         }
         else if (Bomb==EBomb::Rest || Bomb==EBomb::Move)
             BombTime = FMath::Fmod(BombTime,Seconds[int32(Bomb)]);
@@ -146,6 +144,8 @@ void AWRRangePlayer::TickBomb(float Dt,bool Attack)
     }
     const int32 Index = int32(Bomb);
     const float Length = BombClips[Index]->GetPlayLength();
-    const float Time = FMath::RoundToFloat(60.f*Length*BombTime/Seconds[Index])/60.f;
+    // Never round up into the hidden pose before the separate prop appears.
+    const float Sample = 60.f*Length*BombTime/Seconds[Index];
+    const float Time = (Bomb==EBomb::Throw ? FMath::FloorToFloat(Sample) : FMath::RoundToFloat(Sample))/60.f;
     Arms->SetPosition(FMath::Clamp(Time,0.f,Length),false);
 }

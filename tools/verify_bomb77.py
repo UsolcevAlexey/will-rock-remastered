@@ -30,6 +30,9 @@ for name in ['IDLE', 'RUN', 'SHOOT', 'TAKE_OFF', 'PUT_ON', 'RECHARGE', 'TAKE_OFF
     clip = get('SK_FPArmature_' + name)
     assert isinstance(clip, u.AnimSequence)
     assert clip.get_editor_property('skeleton') == skeleton and clip.get_play_length() > 0, name
+    # The two-pose empty action has one extra interval in the FBX export.
+    frames = {'IDLE':60,'RUN':60,'SHOOT':67,'TAKE_OFF':37,'PUT_ON':37,'RECHARGE':37,'TAKE_OFF_EMPTY':2}
+    assert abs(clip.get_play_length()*60-frames[name])<.001,name
     u.log(f'WR clip {name} {clip.get_play_length():.3f}s')
 
 for name in ['shoot', 'fall', 'explode']:

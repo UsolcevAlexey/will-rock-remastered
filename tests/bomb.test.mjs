@@ -11,6 +11,7 @@ test('local Bomb77 asset action and visibility contract',{skip:!dir},()=>{
   assert.equal(parts.reduce((n,p)=>n+p.faces.length,0),282);
   assert.deepEqual(clips.map(c=>c.name),[
     'IDLE','RUN','SHOOT','TAKE_OFF','PUT_ON','RECHARGE','TAKE_OFF_EMPTY']);
+  assert.deepEqual(clips.map(c=>c.ms),[2000,1000,1800,1230,1233,1230,500]);
   const clip=name=>clips.find(c=>c.name===name);
   assert.equal(clip('PUT_ON').start,clip('TAKE_OFF').stop);
   assert.equal(clip('PUT_ON').stop,clip('TAKE_OFF').start);
