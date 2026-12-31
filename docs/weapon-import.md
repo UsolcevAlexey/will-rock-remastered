@@ -241,3 +241,39 @@ lower clips. The action uses the corresponding local sound. Flight,
 impact and water effects are imported for later event integration.
 No game launch, campaign changes or new damage behavior. Keep all
 extracted resources, generated artwork and editor assets local.
+
+## Acid rifle (#80)
+
+Use the separate reference copy in build/wrtest/dg and the existing FP53
+arm assets. The local ACD study preserves the original 37 visible model
+parts and the cartridge and right arm visibility tracks. Separate aliases
+for the skinned tube and right arm keep the shared source joint from
+hiding the tube during a reload. The two bubble layers use the original
+texture and the two scroll rates encoded in their names.
+
+1. Run `node tools/acid.mjs`, then `python tools/acid_maps.py` with NumPy.
+   The padded 4096-square atlas includes the original rifle and cartridge
+   regions, fine surface relief and separate finish regions. Output maps
+   are base color, DirectX normal and packed AO, roughness and metallic.
+2. In Blender 4.5 run tools/arms_blender.py with
+   `-- --acid --study build/acid80` for the matched comparisons, pickup,
+   ammunition and Parts.blend. Run it again with
+   `-- --acid --detail build/acid80` for FP.blend and SK_FP.fbx.
+3. Run tools/check_acid80.py in Blender to check all eight actions,
+   reversed draw, contact samples, weights and visibility. This also exports
+   the static distance studies (42,011 / 20,164 / 8,468 triangles in this pass)
+   and renders stills from the view model.
+4. Build WillRockEditor and run tools/arms_ue.py with WR_ACID80=1 in an
+   unattended renderer-enabled editor. Use a fresh /Game/Reference/Acid80
+   destination because existing assets are reused. Run tools/verify_acid80.py
+   in a new editor session. It checks seven material assignments, the maps,
+   playback rates, four sounds and two separate static meshes.
+5. Set WR_ACID_DIR=build/acid80 and run `node --test tests/*.test.mjs` with
+   the local test folders enabled. All source and generated assets stay local.
+
+WRRangeMode slot 7 is a visual preview. The left mouse button plays the
+action. R and Left Shift + R play the two reloads. Hold Left Shift while
+switching away for the empty lowering clip. The preview uses three sound
+cues. The ground hit recording is saved for world events. Projectile and
+impact effects, gameplay behavior, item placement and runtime LOD switching
+remain separate. No game launch is required for the art checks.
