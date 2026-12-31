@@ -9,6 +9,7 @@ base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
 # Environment selector, local folder, UE folder, material slot, sound prefix and count.
 profiles = [
+    ("WR_MINIGUN78","minigun78","Minigun78","Minigun","minigun",8),
     ("WR_BOMB77","bomb77","Bomb77","Bomb","bomb",3),
     ("WR_CROSSBOW76","crossbow76","Crossbow76","Crossbow","crossbow",8),
     ("WR_MACHINE75","machine75","Machine75","MachineGun","machinegun",5),

@@ -99,6 +99,7 @@ void AWRRangePlayer::BeginPlay()
     LoadMachine();
     LoadCrossbow();
     LoadBomb();
+    LoadMinigunPreview();
     Shot = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_shoot.wpn_colt_shoot"));
     Reload = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_recharge.wpn_colt_recharge"));
     PlayClip(Idle);
@@ -273,8 +274,23 @@ void AWRRangePlayer::Tick(float Dt)
     if (MachineModel && PC->WasInputKeyJustPressed(EKeys::Four)) WantedWeapon = 4;
     if (CrossbowModel && PC->WasInputKeyJustPressed(EKeys::Five)) WantedWeapon = 5;
     if (BombModel && BombCount && PC->WasInputKeyJustPressed(EKeys::Zero)) WantedWeapon = 10;
+    if (MinigunPreviewModel && PC->WasInputKeyJustPressed(EKeys::Nine)) WantedWeapon = 9;
     const bool CanEquip = Shovel==EShovel::Off && Shotgun==EShotgun::Off && Machine==EMachine::Off &&
-        Bow==EBow::Off && Bomb==EBomb::Off && Clip<=Run;
+        Bow==EBow::Off && Bomb==EBomb::Off && MngPreview==EMinigunPreview::Off && Clip<=Run;
+    if (CanEquip && WantedWeapon==9)
+    {
+        Arms->SetSkeletalMeshAsset(MinigunPreviewModel);
+        PlayMinigunPreview(EMinigunPreview::Raise);
+        Flash->SetIntensity(0);
+        bPendingReload = bHit = false;
+        SinceShot = 10;
+    }
+    if (MngPreview!=EMinigunPreview::Off)
+    {
+        TickMinigunPreview(Dt,bShoot,bReload);
+        ++Frame;
+        return;
+    }
     if (CanEquip && WantedWeapon==10)
     {
         Arms->SetSkeletalMeshAsset(BombModel);
@@ -413,6 +429,11 @@ void AWRRangeHUD::DrawHUD()
     };
     if (P->BurstAge<.32f) Burst(P->BurstPosition,125*(1-P->BurstAge/.32f),45);
     if (P->Shovel!=AWRRangePlayer::EShovel::Off) return;
+    if (P->MngPreview!=AWRRangePlayer::EMinigunPreview::Off)
+    {
+        DrawText(TEXT("VISUAL PREVIEW"),Gold,2*X-300*S,41*S,nullptr,2*S);
+        return;
+    }
     const bool HasBow = P->Bow!=AWRRangePlayer::EBow::Off;
     if (!HasBow && Age<.06f) Burst(P->Flash->GetComponentLocation(),90*(1-Age*10),39);
     if (P->bHit && Age<.14f) Burst(P->Impact,32*(1-Age*6),12);

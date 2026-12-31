@@ -119,6 +119,16 @@ private:
     void TickBomb(float Dt,bool Attack);
     void ReleaseBomb();
     void TickThrownBomb(float Dt);
+    UPROPERTY() TObjectPtr<USkeletalMesh> MinigunPreviewModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> MinigunPreviewClips;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> MinigunPreviewSounds;
+    enum class EMinigunPreview { Rest, Move, Begin, Loop, End, Inspect, Lower, Raise, Empty, ForceInspect, Off };
+    EMinigunPreview MngPreview = EMinigunPreview::Off;
+    float MngPreviewTime = 0;
+    UPROPERTY() TObjectPtr<class UAudioComponent> MinigunAudio;
+    void LoadMinigunPreview();
+    void PlayMinigunPreview(EMinigunPreview State);
+    void TickMinigunPreview(float Dt,bool Animate,bool Inspect);
     void Shoot();
     void PlayClip(EClip Next);
 };
