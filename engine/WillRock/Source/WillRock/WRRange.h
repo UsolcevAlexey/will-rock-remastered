@@ -101,6 +101,24 @@ private:
     void LoadCrossbow();
     void PlayBow(EBow Next);
     void TickBow(float Dt,bool Attack,bool ReloadPressed,bool AimHeld);
+    UPROPERTY() TObjectPtr<USkeletalMesh> BombModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> BombClips;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> BombSounds;
+    UPROPERTY() TObjectPtr<class UStaticMeshComponent> ThrownBomb;
+    enum class EBomb { Rest, Move, Throw, Lower, Raise, Next, Empty, Off };
+    EBomb Bomb = EBomb::Off;
+    int32 BombCount = 5; // Temporary range inventory.
+    float BombTime = 0;
+    float FlightTime = 0;
+    float BurstAge = 1;
+    FVector BombOrigin = FVector::ZeroVector;
+    FVector BombTravel = FVector::ZeroVector;
+    FVector BurstPosition = FVector::ZeroVector;
+    void LoadBomb();
+    void PlayBomb(EBomb State);
+    void TickBomb(float Dt,bool Attack);
+    void ReleaseBomb();
+    void TickThrownBomb(float Dt);
     void Shoot();
     void PlayClip(EClip Next);
 };

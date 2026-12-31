@@ -29,7 +29,8 @@ shovel = "--shovel" in sys.argv
 shotgun = "--shotgun" in sys.argv
 machine = "--machine" in sys.argv
 crossbow = "--crossbow" in sys.argv
-if shovel or shotgun or machine or crossbow:
+bomb = "--bomb" in sys.argv
+if shovel or shotgun or machine or crossbow or bomb:
     # Use the same camera-space transform as the Colt.
     bones = json.loads((folder.parent/"pistol53/arms.json").read_text())["bones"]
 rest = pose(0)
@@ -39,6 +40,11 @@ basis = Matrix(((0,0,1,0),(-1,0,0,0),(0,1,0,0),(0,0,0,1))) @ rest["null97"].inve
 
 mirror = Matrix.Diagonal((1,-1,1,1))
 camera = mirror @ basis
+if bomb:
+    # The grenade template faces back along the view axis. Rotate the
+    # whole rig about the common eye position so the throw moves forward.
+    eye = Matrix.Translation((-44.874,22.201,19.832))
+    camera = eye @ Matrix.Rotation(np.pi,4,"Z") @ eye.inverted() @ camera
 bind = pose(None)
 inverse = {}
 hide = {}
@@ -67,6 +73,17 @@ scene.render.fps = 60
 scene.unit_settings.scale_length = .01
 parts = [o for o in scene.objects if o.type == "MESH"]
 for obj in parts:
+    if bomb:
+        # The study has both halves in the lower shell frame at IDLE.
+        name = obj.name
+        local = Matrix.Rotation(np.pi/2,4,"X")
+        rest_pose = pose(0)
+        transform = camera @ rest_pose["bomb_down"] @ local.inverted()
+        obj.data.transform(transform)
+        inverse[name] = (camera @ rest_pose[name]).inverted()
+        obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
+        hide[name] = name
+        continue
     if crossbow:
         if obj.vertex_groups:
             # Convert the rounded, posed surface back to the limb bind frame.
@@ -161,9 +178,9 @@ for arm in data["arms"]:
         assert np.max(abs(X@solution-target)) < .00001
         name = names[i]
         inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
-        if not (shovel or shotgun or machine or crossbow) and i >= 42:
+        if not (shovel or shotgun or machine or crossbow or bomb) and i >= 42:
             hide[name] = "null92_1_3"
-        if crossbow and arm["name"].startswith("RUKA_PR"):
+        if bomb or (crossbow and arm["name"].startswith("RUKA_PR")):
             hide[name] = arm["name"]
         group = obj.vertex_groups.new(name=name)
         for k,w,p in samples:
@@ -250,6 +267,17 @@ actor.animation_data.action = bpy.data.actions["IDLE"]
 scene.frame_start, scene.frame_end = 0,59
 scene.frame_set(0)
 bpy.ops.wm.save_as_mainfile(filepath=str(folder/"FP.blend"))
+if bomb:
+    # Interchange requires two intervals. Pad only the export copy, keeping
+    # both original samples in FP.blend and the source 500 ms in the range.
+    actor.animation_data.action = bpy.data.actions["TAKE_OFF_EMPTY"]
+    scene.frame_set(1)
+    for bone in actor.pose.bones:
+        if bone.name in inverse:
+            for prop in ["location","rotation_quaternion","scale"]:
+                bone.keyframe_insert(data_path=prop,frame=2)
+    actor.animation_data.action = bpy.data.actions["IDLE"]
+    scene.frame_set(0)
 bpy.ops.export_scene.fbx(filepath=str(folder/"SK_FP.fbx"),object_types={"ARMATURE","MESH"},
                          use_selection=True,add_leaf_bones=False,bake_anim=True,
                          bake_anim_use_all_actions=True,bake_anim_simplify_factor=0,

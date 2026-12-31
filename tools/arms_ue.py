@@ -7,31 +7,22 @@ import unreal as u
 folder = Path(__file__).resolve().parents[1]/"build/pistol51"
 base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
-crossbow = os.getenv("WR_CROSSBOW76") == "1"
-machine = os.getenv("WR_MACHINE75") == "1" and not crossbow
-shotgun = os.getenv("WR_SHOTGUN74") == "1" and not (crossbow or machine)
-shovel = os.getenv("WR_SHOVEL73") == "1" and not (crossbow or machine or shotgun)
-colt = os.getenv("WR_COLT87") == "1" and not (crossbow or machine or shovel or shotgun)
-weapon = colt or shovel or shotgun or machine or crossbow
-if crossbow:
-    base = "/Game/Reference/Crossbow76"
-    folder = folder.with_name("crossbow76")
-    detail = True
-elif machine:
-    base = "/Game/Reference/Machine75"
-    folder = folder.with_name("machine75")
-    detail = True
-elif shotgun:
-    base = "/Game/Reference/Shotgun74"
-    folder = folder.with_name("shotgun74")
-    detail = True
-elif shovel:
-    base = "/Game/Reference/Shovel73"
-    folder = folder.with_name("shovel73")
-    detail = True
-elif colt:
-    base = "/Game/Reference/FP87"
-    folder = folder.with_name("colt87")
+# Environment selector, local folder, UE folder, material slot, sound prefix and count.
+profiles = [
+    ("WR_BOMB77","bomb77","Bomb77","Bomb","bomb",3),
+    ("WR_CROSSBOW76","crossbow76","Crossbow76","Crossbow","crossbow",8),
+    ("WR_MACHINE75","machine75","Machine75","MachineGun","machinegun",5),
+    ("WR_SHOTGUN74","shotgun74","Shotgun74","Shotgun","shotgun",7),
+    ("WR_SHOVEL73","shovel73","Shovel73","Shovel","shovel",3),
+    ("WR_COLT87","colt87","FP87","Pistol",None,0),
+]
+profile = next((p for p in profiles if os.getenv(p[0])=="1"),None)
+weapon = profile is not None
+weapon_slot = "Pistol"
+if weapon:
+    _,local,destination,weapon_slot,prefix,sound_count = profile
+    base = "/Game/Reference/"+destination
+    folder = folder.with_name(local)
     detail = True
 elif detail:
     base = "/Game/Reference/FP53"
@@ -53,14 +44,18 @@ def load(file):
         if file.endswith(".fbx"):
             ui = u.FbxImportUI()
             ui.automated_import_should_detect_type = False
-            ui.mesh_type_to_import = u.FBXImportType.FBXIT_SKELETAL_MESH
-            ui.import_as_skeletal = True
-            ui.import_animations = True
+            skeletal = file.startswith("SK_")
+            ui.mesh_type_to_import = u.FBXImportType.FBXIT_SKELETAL_MESH if skeletal else u.FBXImportType.FBXIT_STATIC_MESH
+            ui.import_as_skeletal = skeletal
+            ui.import_animations = skeletal
             ui.import_materials = False
             ui.import_textures = False
             ui.create_physics_asset = False
-            ui.anim_sequence_import_data.set_editor_property("use_default_sample_rate", False)
-            ui.anim_sequence_import_data.set_editor_property("custom_sample_rate", 60)
+            if skeletal:
+                ui.anim_sequence_import_data.set_editor_property("use_default_sample_rate",False)
+                ui.anim_sequence_import_data.set_editor_property("custom_sample_rate",60)
+            else:
+                ui.static_mesh_import_data.set_editor_property("auto_generate_collision",False)
             task.options = ui
         tools.import_asset_tasks([task])
     return assets.load_asset(path)
@@ -109,7 +104,6 @@ for mat in ([metal] if weapon else [metal,skin]):
     mat.set_editor_property("used_with_skeletal_mesh",True)
     lib.recompile_material(mat)
     assets.save_loaded_asset(mat,False)
-weapon_slot = "Crossbow" if crossbow else "MachineGun" if machine else "Shotgun" if shotgun else "Shovel" if shovel else "Pistol"
 slots = list(mesh.get_editor_property("materials"))
 for slot in slots:
     name = str(slot.get_editor_property("material_slot_name"))
@@ -168,10 +162,15 @@ for clip in json.loads((folder/"arms.json").read_text())["clips"]:
 
 if weapon:
     assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == {weapon_slot,"Sleeves"}
-    if crossbow or machine or shotgun or shovel:
-        prefix = "wpn_crossbow_" if crossbow else "wpn_machinegun_" if machine else "wpn_shotgun_" if shotgun else "wpn_shovel_"
-        sounds = sorted((folder.parent/"wrtest/dg/sounds").glob(prefix+"*.wav"))
-        assert len(sounds)==(8 if crossbow else 5 if machine else 7 if shotgun else 3)
+    if prefix=="bomb":
+        flight = load("SM_Thrown.fbx")
+        assert isinstance(flight,u.StaticMesh)
+        flight.set_material(0,metal)
+        assets.save_loaded_asset(flight,False)
+        u.log("WR flight bounds "+str(flight.get_bounds().box_extent))
+    if prefix:
+        sounds = sorted((folder.parent/"wrtest/dg/sounds").glob(f"wpn_{prefix}_*.wav"))
+        assert len(sounds)==sound_count
         for sound in sounds:
             assert load(str(sound))
-    u.log("WR Colt87 ready" if colt else "WR "+base.split("/")[-1]+" ready")
+    u.log("WR "+("Colt87" if destination=="FP87" else destination)+" ready")
