@@ -9,6 +9,7 @@ base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
 # Environment selector, local folder, UE folder, material slot, sound prefix and count.
 profiles = [
+    ("WR_MEDUSA81","medusa81","Medusa81","Medusa","medusa",3),
     ("WR_ACID80","acid80","Acid80","Acid","acidgun",4),
     ("WR_BAZOOKA79","bazooka79","Bazooka79","Bazooka","basooka",5),
     ("WR_MINIGUN78","minigun78","Minigun78","Minigun","minigun",8),
@@ -59,7 +60,7 @@ def load(file):
                 ui.anim_sequence_import_data.set_editor_property("custom_sample_rate",60)
             else:
                 ui.static_mesh_import_data.set_editor_property("auto_generate_collision",False)
-                if weapon and prefix in ("basooka","acidgun"):
+                if weapon and prefix in ("basooka","acidgun","medusa"):
                     ui.static_mesh_import_data.set_editor_property(
                         "normal_import_method",u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS)
             task.options = ui
@@ -68,38 +69,43 @@ def load(file):
 
 
 mesh = load("SK_FP.fbx")
-texture = load("Game.tga" if weapon else "Hands.tga" if detail else "Arm.png")
-material_name = "M_FP" if weapon else "M_Arm"
-
-texture.set_editor_property("never_stream", True)
-assets.save_loaded_asset(texture, False)
 lib = u.MaterialEditingLibrary
-if not assets.does_asset_exist(base+"/"+material_name):
-    skin = tools.create_asset(material_name,base,u.Material,u.MaterialFactoryNew())
-    node = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,0)
-    node.set_editor_property("texture",texture)
-    assert lib.connect_material_property(node,"RGB",u.MaterialProperty.MP_BASE_COLOR)
-    if detail:
-        for y, suffix, mode, sampler, links in [
-            (320, "_N", u.TextureCompressionSettings.TC_NORMALMAP,
-             u.MaterialSamplerType.SAMPLERTYPE_NORMAL, [("RGB","NORMAL")]),
-            (650, "_ORM", u.TextureCompressionSettings.TC_MASKS,
-             u.MaterialSamplerType.SAMPLERTYPE_MASKS, [("G","ROUGHNESS"),("R","AMBIENT_OCCLUSION")])]:
-            tex = load(("Game" if weapon else "Hands")+suffix+".tga")
-            tex.set_editor_property("compression_settings", mode)
-            tex.set_editor_property("srgb",False)
-            tex.set_editor_property("never_stream",True)
-            assets.save_loaded_asset(tex,False)
-            sample = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,y)
-            sample.set_editor_property("texture",tex)
-            sample.set_editor_property("sampler_type",sampler)
-            if weapon and suffix == "_ORM":
-                links.append(("B","METALLIC"))
-            for pin, prop in links:
-                assert lib.connect_material_property(sample,pin,getattr(u.MaterialProperty,"MP_"+prop))
-    lib.recompile_material(skin)
-    assets.save_loaded_asset(skin,False)
-skin = assets.load_asset(base+"/"+material_name)
+
+
+def surface_material(sheet,material_name):
+    texture = load(sheet+".tga" if detail else "Arm.png")
+    pinned = not (weapon and prefix=="medusa" and sheet=="World")
+    texture.set_editor_property("never_stream",pinned)
+    assets.save_loaded_asset(texture, False)
+    if not assets.does_asset_exist(base+"/"+material_name):
+        skin = tools.create_asset(material_name,base,u.Material,u.MaterialFactoryNew())
+        node = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,0)
+        node.set_editor_property("texture",texture)
+        assert lib.connect_material_property(node,"RGB",u.MaterialProperty.MP_BASE_COLOR)
+        if detail:
+            for y, suffix, mode, sampler, links in [
+                (320, "_N", u.TextureCompressionSettings.TC_NORMALMAP,
+                 u.MaterialSamplerType.SAMPLERTYPE_NORMAL, [("RGB","NORMAL")]),
+                (650, "_ORM", u.TextureCompressionSettings.TC_MASKS,
+                 u.MaterialSamplerType.SAMPLERTYPE_MASKS, [("G","ROUGHNESS"),("R","AMBIENT_OCCLUSION")])]:
+                tex = load(sheet+suffix+".tga")
+                tex.set_editor_property("compression_settings", mode)
+                tex.set_editor_property("srgb",False)
+                tex.set_editor_property("never_stream",pinned)
+                assets.save_loaded_asset(tex,False)
+                sample = lib.create_material_expression(skin,u.MaterialExpressionTextureSample,-400,y)
+                sample.set_editor_property("texture",tex)
+                sample.set_editor_property("sampler_type",sampler)
+                if weapon and suffix == "_ORM":
+                    links.append(("B","METALLIC"))
+                for pin, prop in links:
+                    assert lib.connect_material_property(sample,pin,getattr(u.MaterialProperty,"MP_"+prop))
+        lib.recompile_material(skin)
+        assets.save_loaded_asset(skin,False)
+    return assets.load_asset(base+"/"+material_name)
+
+
+skin = surface_material("Game" if weapon else "Hands","M_FP" if weapon else "M_Arm")
 if not assets.does_asset_exist(base+"/M_FP"):
     assets.duplicate_asset("/Game/Reference/PistolOptimized/M_Game",base+"/M_FP")
 metal = assets.load_asset(base+"/M_FP")
@@ -115,6 +121,13 @@ if weapon and prefix=="acidgun":
     import runpy
     acid = runpy.run_path(str(Path(__file__).with_name("acid_materials_ue.py")))
     assignments.update(acid["materials"](base,assets,tools,load))
+if weapon and prefix=="medusa":
+    for sheet in ("Tank","Control"):
+        mat = surface_material(sheet,"M_"+sheet)
+        mat.set_editor_property("used_with_skeletal_mesh",True)
+        lib.recompile_material(mat)
+        assets.save_loaded_asset(mat,False)
+        assignments[sheet] = mat
 slots = list(mesh.get_editor_property("materials"))
 for slot in slots:
     name = str(slot.get_editor_property("material_slot_name"))
@@ -135,7 +148,7 @@ def preview(clip):
     rate = seconds*1000/clip["ms"]
     u.log(f"WR {name} {seconds} rate {rate}")
     assert seconds > 0
-    if weapon and prefix in ("basooka","acidgun"):
+    if weapon and prefix in ("basooka","acidgun","medusa"):
         sequence.set_editor_property("rate_scale",rate)
         assets.save_loaded_asset(sequence,False)
     if weapon:
@@ -176,14 +189,22 @@ for clip in json.loads((folder/"arms.json").read_text())["clips"]:
 
 if weapon:
     assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == set(assignments)
-    if prefix in ("basooka","acidgun"):
+    if prefix in ("basooka","acidgun","medusa"):
         props = ["SM_Pickup","SM_Ammo"]
         if prefix=="basooka":
             props.append("SM_Projectile")
+        if prefix=="medusa":
+            props.append("SM_Clip")
+            world_materials = {"Tank":assignments["Tank"],"World":surface_material("World","M_World")}
         for name in props:
             prop = load(name+".fbx")
             assert isinstance(prop,u.StaticMesh)
-            prop.set_material(0,metal)
+            if prefix=="medusa":
+                for index,slot in enumerate(prop.get_editor_property("static_materials")):
+                    label = str(slot.get_editor_property("material_slot_name"))
+                    prop.set_material(index,world_materials[label])
+            else:
+                prop.set_material(0,metal)
             assets.save_loaded_asset(prop,False)
     if prefix=="bomb":
         flight = load("SM_Thrown.fbx")
