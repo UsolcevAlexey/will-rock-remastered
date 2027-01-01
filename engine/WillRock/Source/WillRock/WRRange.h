@@ -153,6 +153,18 @@ private:
     void LoadMedusaPreview();
     void PlayMedusaPreview(EMedusaPreview State);
     void TickMedusaPreview(float Dt,bool Animate,bool ReloadRequested);
+    UPROPERTY() TObjectPtr<USkeletalMesh> AtomicPreviewModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> AtomicPreviewClips;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> AtomicPreviewSounds;
+    enum class EAtomicPreview
+    {
+        Rest, Move, Action, Lower, Raise, Reload, ForceReload, Feed, LowerEmpty, Prepare, Wait, Off
+    };
+    EAtomicPreview AtomicPreview = EAtomicPreview::Off;
+    float AtomicTime = 0;
+    void LoadAtomicPreview();
+    void PlayAtomicPreview(EAtomicPreview State);
+    void TickAtomicPreview(float Dt,bool Animate,bool ReloadRequested,bool Alternate);
     void LoadMinigunPreview();
     void PlayMinigunPreview(EMinigunPreview State);
     void TickMinigunPreview(float Dt,bool Animate,bool Inspect);

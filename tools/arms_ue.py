@@ -9,6 +9,7 @@ base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
 # Environment selector, local folder, UE folder, material slot, sound prefix and count.
 profiles = [
+    ("WR_ATOMIC82","atomic82","Atomic82","Atomic","atomicgun",5),
     ("WR_MEDUSA81","medusa81","Medusa81","Medusa","medusa",3),
     ("WR_ACID80","acid80","Acid80","Acid","acidgun",4),
     ("WR_BAZOOKA79","bazooka79","Bazooka79","Bazooka","basooka",5),
@@ -60,7 +61,7 @@ def load(file):
                 ui.anim_sequence_import_data.set_editor_property("custom_sample_rate",60)
             else:
                 ui.static_mesh_import_data.set_editor_property("auto_generate_collision",False)
-                if weapon and prefix in ("basooka","acidgun","medusa"):
+                if weapon and prefix in ("basooka","acidgun","medusa","atomicgun"):
                     ui.static_mesh_import_data.set_editor_property(
                         "normal_import_method",u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS)
             task.options = ui
@@ -74,7 +75,7 @@ lib = u.MaterialEditingLibrary
 
 def surface_material(sheet,material_name):
     texture = load(sheet+".tga" if detail else "Arm.png")
-    pinned = not (weapon and prefix=="medusa" and sheet=="World")
+    pinned = not (weapon and prefix in ("medusa","atomicgun") and sheet=="World")
     texture.set_editor_property("never_stream",pinned)
     assets.save_loaded_asset(texture, False)
     if not assets.does_asset_exist(base+"/"+material_name):
@@ -121,8 +122,8 @@ if weapon and prefix=="acidgun":
     import runpy
     acid = runpy.run_path(str(Path(__file__).with_name("acid_materials_ue.py")))
     assignments.update(acid["materials"](base,assets,tools,load))
-if weapon and prefix=="medusa":
-    for sheet in ("Tank","Control"):
+if weapon and prefix in ("medusa","atomicgun"):
+    for sheet in (("Ammo",) if prefix=="atomicgun" else ("Tank","Control")):
         mat = surface_material(sheet,"M_"+sheet)
         mat.set_editor_property("used_with_skeletal_mesh",True)
         lib.recompile_material(mat)
@@ -148,7 +149,7 @@ def preview(clip):
     rate = seconds*1000/clip["ms"]
     u.log(f"WR {name} {seconds} rate {rate}")
     assert seconds > 0
-    if weapon and prefix in ("basooka","acidgun","medusa"):
+    if weapon and prefix in ("basooka","acidgun","medusa","atomicgun"):
         sequence.set_editor_property("rate_scale",rate)
         assets.save_loaded_asset(sequence,False)
     if weapon:
@@ -189,17 +190,19 @@ for clip in json.loads((folder/"arms.json").read_text())["clips"]:
 
 if weapon:
     assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == set(assignments)
-    if prefix in ("basooka","acidgun","medusa"):
+    if prefix in ("basooka","acidgun","medusa","atomicgun"):
         props = ["SM_Pickup","SM_Ammo"]
-        if prefix=="basooka":
+        if prefix in ("basooka","atomicgun"):
             props.append("SM_Projectile")
-        if prefix=="medusa":
+        world_materials = {}
+        if prefix in ("medusa","atomicgun"):
             props.append("SM_Clip")
-            world_materials = {"Tank":assignments["Tank"],"World":surface_material("World","M_World")}
+            shared = "Ammo" if prefix=="atomicgun" else "Tank"
+            world_materials = {shared:assignments[shared],"World":surface_material("World","M_World")}
         for name in props:
             prop = load(name+".fbx")
             assert isinstance(prop,u.StaticMesh)
-            if prefix=="medusa":
+            if world_materials:
                 for index,slot in enumerate(prop.get_editor_property("static_materials")):
                     label = str(slot.get_editor_property("material_slot_name"))
                     prop.set_material(index,world_materials[label])

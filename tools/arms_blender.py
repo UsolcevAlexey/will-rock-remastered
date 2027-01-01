@@ -34,9 +34,10 @@ minigun = "--minigun" in sys.argv
 bazooka = "--bazooka" in sys.argv
 acid = "--acid" in sys.argv
 medusa = "--medusa" in sys.argv
+atomic = "--atomic" in sys.argv
 # Some ACD meshes use the same source joint but have independent visibility.
 aliases = {}
-if shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa:
+if shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa or atomic:
     # Use the same camera-space transform as the Colt.
     bones = json.loads((folder.parent/"pistol53/arms.json").read_text())["bones"]
 rest = pose(0)
@@ -63,7 +64,7 @@ inverse = {}
 hide = {}
 hide_always = {b["name"] for b in bones if "visible" in b and not any(k[0] for k in b["visible"])}
 
-if crossbow or minigun or bazooka or acid or medusa:
+if crossbow or minigun or bazooka or acid or medusa or atomic:
     initial = {k:camera @ v for k,v in pose(1 if minigun else 0).items()}
     # Recover the two flexible limbs from the template's joint-local samples.
     for limb in data.get("limbs",[]):
@@ -81,7 +82,7 @@ if crossbow or minigun or bazooka or acid or medusa:
             inverse[joint] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
     if "--study" in sys.argv:
         import runpy
-        study = "medusa" if medusa else "acid" if acid else "bazooka" if bazooka else "minigun" if minigun else "crossbow"
+        study = "atomic" if atomic else "medusa" if medusa else "acid" if acid else "bazooka" if bazooka else "minigun" if minigun else "crossbow"
         runpy.run_path(str(Path(__file__).with_name(study+"_blender.py")),
                        init_globals=dict(folder=folder,initial=initial,data=data,names=names))
         raise SystemExit(0)
@@ -103,7 +104,7 @@ for obj in parts:
         obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
         hide[name] = name
         continue
-    if crossbow or minigun or bazooka or acid or medusa:
+    if crossbow or minigun or bazooka or acid or medusa or atomic:
         if obj.vertex_groups:
             # Convert the rounded, posed surface back to the flexible mesh bind frame.
             matrices = [initial[aliases.get(g.name,g.name.removeprefix("mng_visual_"))] @ inverse[g.name] for g in obj.vertex_groups]
@@ -177,7 +178,7 @@ node.image = img
 tree.links.new(node.outputs["Color"],tree.nodes["Principled BSDF"].inputs["Base Color"])
 
 for arm in data["arms"]:
-    if bazooka and arm["name"] in hide_always:
+    if (bazooka or atomic) and arm["name"] in hide_always:
         continue
     pts = np.array(arm["bind"]).reshape(-1,3)
     scale = 7.17
@@ -208,7 +209,7 @@ for arm in data["arms"]:
             name = "right_"+name
             hide[name] = arm["name"]
         inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
-        if not (shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa) and i >= 42:
+        if not (shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa or atomic) and i >= 42:
             hide[name] = "null92_1_3"
         if bomb or (crossbow and arm["name"].startswith("RUKA_PR")):
             hide[name] = arm["name"]
