@@ -103,6 +103,7 @@ void AWRRangePlayer::BeginPlay()
     LoadBazookaPreview();
     LoadAcidPreview();
     LoadMedusaPreview();
+    LoadAtomicPreview();
     Shot = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_shoot.wpn_colt_shoot"));
     Reload = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_recharge.wpn_colt_recharge"));
     PlayClip(Idle);
@@ -280,11 +281,12 @@ void AWRRangePlayer::Tick(float Dt)
     if (BazookaPreviewModel && PC->WasInputKeyJustPressed(EKeys::Six)) WantedWeapon = 6;
     if (AcidPreviewModel && PC->WasInputKeyJustPressed(EKeys::Seven)) WantedWeapon = 7;
     if (MedusaPreviewModel && PC->WasInputKeyJustPressed(EKeys::Eight)) WantedWeapon = 8;
+    if (AtomicPreviewModel && PC->WasInputKeyJustPressed(EKeys::Hyphen)) WantedWeapon = 11;
     if (MinigunPreviewModel && PC->WasInputKeyJustPressed(EKeys::Nine)) WantedWeapon = 9;
     const bool CanEquip = Shovel==EShovel::Off && Shotgun==EShotgun::Off && Machine==EMachine::Off &&
         Bow==EBow::Off && Bomb==EBomb::Off && MngPreview==EMinigunPreview::Off &&
         BskPreview==EBazookaPreview::Off && AcidPreview==EAcidPreview::Off &&
-        MedusaPreview==EMedusaPreview::Off && Clip<=Run;
+        MedusaPreview==EMedusaPreview::Off && AtomicPreview==EAtomicPreview::Off && Clip<=Run;
     if (CanEquip && WantedWeapon==7)
     {
         Arms->SetSkeletalMeshAsset(AcidPreviewModel);
@@ -310,6 +312,20 @@ void AWRRangePlayer::Tick(float Dt)
     if (MedusaPreview!=EMedusaPreview::Off)
     {
         TickMedusaPreview(Dt,bShoot,bReload);
+        ++Frame;
+        return;
+    }
+    if (CanEquip && WantedWeapon==11)
+    {
+        Arms->SetSkeletalMeshAsset(AtomicPreviewModel);
+        PlayAtomicPreview(EAtomicPreview::Raise);
+        Flash->SetIntensity(0);
+        bPendingReload = bHit = false;
+        SinceShot = 10;
+    }
+    if (AtomicPreview!=EAtomicPreview::Off)
+    {
+        TickAtomicPreview(Dt,bShoot,bReload,PC->IsInputKeyDown(EKeys::LeftShift));
         ++Frame;
         return;
     }
@@ -482,7 +498,8 @@ void AWRRangeHUD::DrawHUD()
     if (P->MngPreview!=AWRRangePlayer::EMinigunPreview::Off ||
         P->BskPreview!=AWRRangePlayer::EBazookaPreview::Off ||
         P->AcidPreview!=AWRRangePlayer::EAcidPreview::Off ||
-        P->MedusaPreview!=AWRRangePlayer::EMedusaPreview::Off)
+        P->MedusaPreview!=AWRRangePlayer::EMedusaPreview::Off ||
+        P->AtomicPreview!=AWRRangePlayer::EAtomicPreview::Off)
     {
         DrawText(TEXT("VISUAL PREVIEW"),Gold,2*X-300*S,41*S,nullptr,2*S);
         return;

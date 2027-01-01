@@ -314,3 +314,41 @@ The break sound is reserved for a future world event. Petrification, damage,
 item placement and runtime LOD switching are separate integration work.
 The ammunition bundle uses a provisional 10x conversion for the art study.
 Confirm its scale against a placement in the original level before use.
+
+## Atomic gun (#82)
+
+Start with the separate local game copy in `build/wrtest/dg` and the FP53
+arm inputs and material. Keep all source files, generated meshes, paintings,
+recordings, local comparisons and editor packages outside version control.
+
+1. Run `node tools/atomic.mjs` to read five AMG templates.
+   The first-person model has 48 rigid parts and one visible arm. The original
+   right arm stays hidden for the entire timeline. Keep the pickup with its
+   stock, the ammunition bundle, separate carrier and projectile distinct.
+2. Run `python tools/atomic_maps.py` with NumPy. Each of Game, Ammo and World
+   has 4096-square base color, DirectX normal and AO/roughness/metallic maps.
+   These use the original painted sheets plus procedural wear and finish masks.
+   Fasteners and grille slats use the existing markings as placement guides.
+3. Run tools/arms_blender.py in Blender 4.5 with
+   `-- --atomic --study build/atomic82` for the matched comparisons, static
+   exports and Parts.blend. Use `-- --atomic --detail build/atomic82` for
+   FP.blend and SK_FP.fbx. Run tools/check_atomic82.py in Blender for hand
+   proximity samples, animation keys, reversed draw, first-person stills and
+   static LOD studies (56,546 / 27,141 / 11,399 triangles excluding the arm).
+4. Build WillRockEditor and run tools/arms_ue.py with WR_ATOMIC82=1 in an
+   unattended renderer-enabled editor. Use a fresh /Game/Reference/Atomic82
+   destination since the importer reuses existing assets. Run
+   tools/verify_atomic82.py in a new editor session to check the saved
+   materials, maps, meshes, eleven animations and five recordings.
+5. Set WR_ATOMIC_DIR=build/atomic82 and run `node --test tests/*.test.mjs`
+   with the other local test folders enabled.
+
+WRRangeMode uses the hyphen key for visual preview. Hold left mouse to
+prepare and wait, release to play SHOOT followed by LOAD_ROCKET. R plays
+RECHARGE. Left Shift + R selects FORCE_RECHARGE. Hold Left Shift when
+switching away to see TAKE_OFF_EMPTY. Audio cues are inferred for preview
+from the animation keys, including shot frame 4 and carrier seating at
+reload frame 75. The explosion recording is reserved for impact events.
+This study does not simulate ammunition, projectile behavior, trails,
+explosions or damage. World meshes use the first-person unit conversion.
+Level placement and runtime LOD switching remain separate work.
