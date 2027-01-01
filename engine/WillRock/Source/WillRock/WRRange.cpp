@@ -92,9 +92,19 @@ void AWRRangePlayer::BeginPlay()
         bFight = FParse::Param(FCommandLine::Get(),TEXT("WRFight"));
         SetActorLocation(FVector(16700,720,1110));
         Enemy = GetWorld()->SpawnActor<AWRMinotaur>(FVector(17450,720,1080),FRotator(0,180,0));
-        if (Enemy) Enemy->Setup(this);
+        const bool Practice=!bFight && !FParse::Param(FCommandLine::Get(),TEXT("WRRegen"));
+        if (Enemy) Enemy->Setup(this,Practice);
     }
     if (auto* PC = Cast<APlayerController>(Controller)) PC->SetInputMode(FInputModeGameOnly());
+}
+
+FRotator AWRRangePlayer::MouseLook(FRotator Aim,float X,float Y)
+{
+    constexpr double Sensitivity=.18;
+    Aim.Normalize();
+    Aim.Yaw+=X*Sensitivity;
+    Aim.Pitch=FMath::Clamp(Aim.Pitch+Y*Sensitivity,-85.,85.);
+    return Aim;
 }
 
 void AWRRangePlayer::Tick(float Dt)
@@ -104,9 +114,7 @@ void AWRRangePlayer::Tick(float Dt)
     if (!PC || !Kit.Available[WR::Colt]) return;
     float X,Y;
     PC->GetInputMouseDelta(X,Y);
-    FRotator Aim = PC->GetControlRotation().GetNormalized();
-    Aim.Yaw += X*.14f;
-    Aim.Pitch = FMath::Clamp(Aim.Pitch-Y*.14,-85.,85.);
+    FRotator Aim = MouseLook(PC->GetControlRotation(),X,Y);
     float Forward = int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S));
     float Right = int(PC->IsInputKeyDown(EKeys::D))-int(PC->IsInputKeyDown(EKeys::A));
     bool bJump = PC->WasInputKeyJustPressed(EKeys::SpaceBar);

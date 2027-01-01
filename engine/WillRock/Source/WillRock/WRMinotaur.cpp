@@ -41,7 +41,7 @@ void AWRMinotaur::Materials(bool Stone)
     }
 }
 
-void AWRMinotaur::Setup(AActor* Player)
+void AWRMinotaur::Setup(AActor* Player,bool Practice)
 {
     Victim = Player;
     SetActorEnableCollision(false);
@@ -78,6 +78,9 @@ void AWRMinotaur::Setup(AActor* Player)
     Ready = true;
     SetActorEnableCollision(true);
     Ground(GetActorLocation());
+    bPractice=Practice;
+    Home=GetActorLocation();
+    PlayerStart=Player->GetActorLocation();
     const bool Stone = FParse::Param(FCommandLine::Get(),TEXT("WRStatue"));
     Materials(Stone);
     if (Stone) Enter(Wake);
@@ -158,6 +161,7 @@ void AWRMinotaur::WeaponHit(int32 Weapon,int32 Power,UWRWeaponFX* Visuals,USound
 {
     if (!Ready || !Life || Pose==Wake || Pose==Regen) return;
     Life=FMath::Max(0,Life-Power);
+    if (!Life) DeadSeconds=0;
     if (!Life && (Weapon==WR::Medusa || Weapon==WR::Acid || Weapon==WR::Bow || Weapon==WR::Atomic))
     {
         FX=Visuals;
@@ -184,9 +188,47 @@ void AWRMinotaur::WeaponHit(int32 Weapon,int32 Power,UWRWeaponFX* Visuals,USound
     }
 }
 
+void AWRMinotaur::Respawn()
+{
+    // Both positions are on the temple floor. Avoid materializing inside the player.
+    const FVector Target=Victim->GetActorLocation();
+    const FVector Spawn=FVector::DistSquared2D(Target,Home)<FMath::Square(180.) ? PlayerStart : Home;
+    SetActorLocationAndRotation(Spawn,FRotator(0,(Target-Spawn).Rotation().Yaw,0));
+    Ground(Spawn);
+    if (Effect==WR::Medusa) Materials(false);
+    Effect=0;
+    EffectTime=0;
+    Disintegrated=false;
+    Mesh->SetRelativeScale3D(FVector::OneVector);
+    Mesh->SetVisibility(true);
+    FX=nullptr;
+    Shatter=nullptr;
+    Flight=Cooldown=0;
+    Flame->SetIntensity(0);
+    Counter=0;
+    Life=MaxLife;
+    Enter(Idle);
+    DrawPose(591);
+    SetActorEnableCollision(true);
+    Sound(TEXT("regeneration"));
+    UE_LOG(LogTemp,Display,TEXT("WR mino respawn frame=%d elapsed=%.3f"),Clock,DeadSeconds);
+}
+
 int AWRMinotaur::Advance(float Dt,int Frame)
 {
-    if (!Ready || Disintegrated) return 0;
+    if (!Ready) return 0;
+    Clock = Frame;
+    // Count from the lethal hit, including time spent in a special death effect.
+    if (!Life && bPractice)
+    {
+        DeadSeconds+=Dt;
+        if (DeadSeconds>=5.0-1.e-6)
+        {
+            Respawn();
+            return 0;
+        }
+    }
+    if (Disintegrated) return 0;
     if (Effect)
     {
         const float Old=EffectTime;
@@ -213,7 +255,6 @@ int AWRMinotaur::Advance(float Dt,int Frame)
         }
         return 0;
     }
-    Clock = Frame;
     if (Frame<0) { DrawPose(Pose==Wake ? 418 : 591); return 0; }
     struct FClip { int Start, End; float Duration; int Event; };
     static constexpr FClip Clips[] = {
@@ -234,9 +275,9 @@ int AWRMinotaur::Advance(float Dt,int Frame)
         UE_LOG(LogTemp,Display,TEXT("WR mino blocked %s %s"),*GetNameSafe(Hit.GetActor()),*Hit.Location.ToString());
     Cooldown-=Dt;
     Age+=Dt;
-    if (!Life && Age>=Clips[Pose].Duration+2 && FParse::Param(FCommandLine::Get(),TEXT("WRRegen")))
+    if (!Life && !bPractice && Age>=Clips[Pose].Duration+2 && FParse::Param(FCommandLine::Get(),TEXT("WRRegen")))
     {
-        Life = 4;
+        Life = MaxLife;
         SetActorEnableCollision(true);
         Enter(Regen);
     }

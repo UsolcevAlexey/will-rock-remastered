@@ -8,11 +8,17 @@ rig, #55 Colt audio and #63 OutdoorArt map in the editor project.
 2. Run Blender 4.5 in background mode with --factory-startup --python-exit-code 1 --python tools/mino_bake.py.
 3. Build the project with tools/build-ue5.ps1 and run tools/mino_ue.py with
    the UE editor Python commandlet. The importer skips existing assets.
-4. tools/play-minotaur.cmd selects a single encounter inside the temple.
-   WASD, mouse, left click, R and space use the existing player controller.
-   Restart the encounter after defeat. Optional -WRStatue or -WRAppear
-   changes the entry animation. -WRRegen enables experimental resurrection.
-   The observed first-level statue has regeneration disabled.
+4. tools/play-minotaur.cmd starts the interactive temple encounter.
+   Mouse up raises the camera. Both axes use a 0.18 multiplier on the
+   controller delta. Options -WRStatue and -WRAppear change the first entry.
+
+The practice enemy returns at full health five seconds after each lethal
+hit, including disintegration. It uses its initial position or the player's
+starting point if the player is within 180 cm of the spawn. Player health
+and inventory persist. Restart the encounter after player defeat.
+This training behavior is separate from the observed first-level statue.
+The scripted -WRFight replay and experimental -WRRegen animation retain
+their own timing and do not use the practice timer.
 
 The original 105-node template supplies bone-local vertices, weights, tracks,
 UVs and mesh visibility. Blender evaluates 807 poses into a local little-endian

@@ -58,6 +58,7 @@ private:
     };
     TArray<FFlight> Flights;
     void LoadArsenal();
+    static FRotator MouseLook(FRotator Aim,float X,float Y);
     void EquipPose();
     void AdvanceWeapons(float Dt,WR::Input Input,bool AimHeld);
     void Cue(WR::Weapon W,const TCHAR* Name,const FVector* At=nullptr);

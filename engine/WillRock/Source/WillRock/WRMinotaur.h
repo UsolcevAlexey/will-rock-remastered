@@ -9,7 +9,7 @@ class AWRMinotaur : public AActor
     GENERATED_BODY()
 public:
     AWRMinotaur();
-    void Setup(AActor* Player);
+    void Setup(AActor* Player,bool Practice=false);
     int Advance(float Dt,int Frame);
     void WeaponHit(int32 Weapon,int32 Power,class UWRWeaponFX* Visuals,class USoundBase* BreakSound);
 private:
@@ -31,7 +31,12 @@ private:
     UPROPERTY() TObjectPtr<AActor> Victim;
     enum EPose { Idle,Run,Throw,Cut,Cut2,Cut3,Cut4,Hurt,Hurt2,Death,Fall,Wake,Appear,Regen };
     EPose Pose = Idle;
-    int32 Life = 4, Counter = 0, Clock = 0;
+    static constexpr int32 MaxLife=4;
+    int32 Life = MaxLife, Counter = 0, Clock = 0;
+    bool bPractice=false;
+    double DeadSeconds=0;
+    FVector Home, PlayerStart;
+    void Respawn();
     float Age = 0, Cooldown = 0, Flight = 0;
     int32 Effect=0;
     float EffectTime=0;

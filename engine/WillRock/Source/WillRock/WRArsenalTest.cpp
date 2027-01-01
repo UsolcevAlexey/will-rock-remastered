@@ -128,19 +128,37 @@ bool FWRArsenalTest::RunTest(const FString&)
         TestTrue(TEXT("Proximity activation"),!IsValid(Victim) && P->Flights.IsEmpty());
         TestTrue(TEXT("Cover blocks splash"),IsValid(Covered));
     }
-    for (auto W:{WR::Bow,WR::Acid,WR::Medusa,WR::Atomic})
+    const auto Look=P->MouseLook(FRotator::ZeroRotator,10,10);
+    TestTrue(TEXT("Mouse up raises pitch with equal gain on both axes"),
+        FMath::IsNearlyEqual(Look.Pitch,1.8) && FMath::IsNearlyEqual(Look.Yaw,1.8));
+    TestTrue(TEXT("Mouse down lowers pitch"),P->MouseLook(Look,0,-20).Pitch<0);
+    TestTrue(TEXT("Vertical limits"),P->MouseLook(Look,0,1000).Pitch==85 &&
+        P->MouseLook(Look,0,-1000).Pitch==-85);
+
+    auto* M=World->SpawnActor<AWRMinotaur>(FVector(-600,0,100),FRotator::ZeroRotator);
+    M->Setup(P,true);
+    M->Advance(.016f,-1);
+    auto* Skin=M->FindComponentByClass<UProceduralMeshComponent>();
+    TestTrue(TEXT("Local enemy ready"),M->GetActorEnableCollision() && Skin && Skin->GetNumSections()>0);
+    const auto Home=M->GetActorLocation();
+    auto* Flesh=Skin->GetMaterial(0);
+    int Frame=0;
+    for (auto W:{WR::Colt,WR::Bow,WR::Acid,WR::Medusa,WR::Atomic,WR::Colt})
     {
-        auto* M=World->SpawnActor<AWRMinotaur>(FVector(-600,0,100),FRotator::ZeroRotator);
-        M->Setup(P);
-        M->Advance(.016f,-1);
-        auto* Skin=M->FindComponentByClass<UProceduralMeshComponent>();
-        TestTrue(TEXT("Local enemy ready"),M->GetActorEnableCollision() && Skin && Skin->GetNumSections()>0);
-        P->Strike(W,M,M->GetActorLocation(),4);
+        P->Strike(W,M,M->GetActorLocation(),3);
+        TestTrue(TEXT("Full health after every respawn"),M->GetActorEnableCollision());
+        P->Strike(W,M,M->GetActorLocation(),1);
         TestFalse(TEXT("Defeated enemy stops blocking fire"),M->GetActorEnableCollision());
-        for (int I=0; I<90; ++I) M->Advance(1.f/60,I);
-        TestTrue(TEXT("Terminal effect finishes"),Skin && !Skin->IsVisible());
-        M->Destroy();
+        const int Hz=W==WR::Colt ? 30 : W==WR::Acid ? 144 : 60;
+        for (int I=1; I<5*Hz; ++I) M->Advance(1.f/Hz,Frame++);
+        TestFalse(TEXT("No early respawn"),M->GetActorEnableCollision());
+        if (W!=WR::Colt) TestFalse(TEXT("Terminal effect finishes"),Skin->IsVisible());
+        M->Advance(1.f/Hz,Frame++);
+        TestTrue(TEXT("Hittable at five seconds"),M->GetActorEnableCollision() && Skin->IsVisible());
+        TestTrue(TEXT("Restored enemy"),M->GetActorLocation().Equals(Home) &&
+            Skin->GetRelativeScale3D().Equals(FVector::OneVector) && Skin->GetMaterial(0)==Flesh);
     }
+    M->Destroy();
     Cleanup();
     return !HasAnyErrors();
 }
