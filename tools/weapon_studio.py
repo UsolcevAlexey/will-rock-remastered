@@ -33,22 +33,26 @@ def setup(folder,tiles,slot):
 
 
     original={k:material('Source '+k,k+'.bmp') for k in tiles}
+    return scene,original,pbr_material(folder,slot)
+
+
+def pbr_material(folder,slot,prefix='Game'):
     pbr=bpy.data.materials.new(slot)
     pbr.use_nodes=True
     tree=pbr.node_tree
     bs=tree.nodes.get('Principled BSDF')
     def tex(name):
         n=tree.nodes.new('ShaderNodeTexImage')
-        n.image=bpy.data.images.load(str(folder/(name+'.tga')))
-        if name!='Game':n.image.colorspace_settings.name='Non-Color'
+        n.image=bpy.data.images.load(str(folder/(prefix+name+'.tga')))
+        if name:n.image.colorspace_settings.name='Non-Color'
         return n.outputs['Color']
-    tree.links.new(tex('Game'),bs.inputs['Base Color'])
+    tree.links.new(tex(''),bs.inputs['Base Color'])
     orm=tree.nodes.new('ShaderNodeSeparateColor')
-    tree.links.new(tex('Game_ORM'),orm.inputs[0])
+    tree.links.new(tex('_ORM'),orm.inputs[0])
     tree.links.new(orm.outputs[1],bs.inputs['Roughness'])
     tree.links.new(orm.outputs[2],bs.inputs['Metallic'])
     split=tree.nodes.new('ShaderNodeSeparateColor')
-    tree.links.new(tex('Game_N'),split.inputs[0])
+    tree.links.new(tex('_N'),split.inputs[0])
     invert=tree.nodes.new('ShaderNodeMath')
     invert.operation='SUBTRACT'
     invert.inputs[0].default_value=1
@@ -60,7 +64,7 @@ def setup(folder,tiles,slot):
     nm=tree.nodes.new('ShaderNodeNormalMap')
     tree.links.new(join.outputs[0],nm.inputs['Color'])
     tree.links.new(nm.outputs[0],bs.inputs['Normal'])
-    return scene,original,pbr
+    return pbr
 
 def finish(obj,width=.0016,angle=32):
     mesh=obj.data

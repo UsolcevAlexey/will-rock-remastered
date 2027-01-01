@@ -33,9 +33,10 @@ bomb = "--bomb" in sys.argv
 minigun = "--minigun" in sys.argv
 bazooka = "--bazooka" in sys.argv
 acid = "--acid" in sys.argv
+medusa = "--medusa" in sys.argv
 # Some ACD meshes use the same source joint but have independent visibility.
 aliases = {}
-if shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid:
+if shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa:
     # Use the same camera-space transform as the Colt.
     bones = json.loads((folder.parent/"pistol53/arms.json").read_text())["bones"]
 rest = pose(0)
@@ -45,6 +46,13 @@ basis = Matrix(((0,0,1,0),(-1,0,0,0),(0,1,0,0),(0,0,0,1))) @ rest["null97"].inve
 
 mirror = Matrix.Diagonal((1,-1,1,1))
 camera = mirror @ basis
+if medusa:
+    # Remove the MDG export parent and retain the original centimetre units.
+    # Rotate the complete pose about the same eye as FP53, including both hands.
+    origin = Matrix.Translation(camera.translation)
+    base = camera @ pose(None)["null98"].inverted()
+    units = (base @ pose(None)["flame_txt"]).to_scale().x
+    camera = origin @ Matrix.Rotation(np.pi,4,"Z") @ Matrix.Scale(1/units,4) @ origin.inverted() @ base
 if bomb:
     # The grenade template faces back along the view axis. Rotate the
     # whole rig about the common eye position so the throw moves forward.
@@ -55,7 +63,7 @@ inverse = {}
 hide = {}
 hide_always = {b["name"] for b in bones if "visible" in b and not any(k[0] for k in b["visible"])}
 
-if crossbow or minigun or bazooka or acid:
+if crossbow or minigun or bazooka or acid or medusa:
     initial = {k:camera @ v for k,v in pose(1 if minigun else 0).items()}
     # Recover the two flexible limbs from the template's joint-local samples.
     for limb in data.get("limbs",[]):
@@ -73,7 +81,7 @@ if crossbow or minigun or bazooka or acid:
             inverse[joint] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
     if "--study" in sys.argv:
         import runpy
-        study = "acid" if acid else "bazooka" if bazooka else "minigun" if minigun else "crossbow"
+        study = "medusa" if medusa else "acid" if acid else "bazooka" if bazooka else "minigun" if minigun else "crossbow"
         runpy.run_path(str(Path(__file__).with_name(study+"_blender.py")),
                        init_globals=dict(folder=folder,initial=initial,data=data,names=names))
         raise SystemExit(0)
@@ -95,7 +103,7 @@ for obj in parts:
         obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
         hide[name] = name
         continue
-    if crossbow or minigun or bazooka or acid:
+    if crossbow or minigun or bazooka or acid or medusa:
         if obj.vertex_groups:
             # Convert the rounded, posed surface back to the flexible mesh bind frame.
             matrices = [initial[aliases.get(g.name,g.name.removeprefix("mng_visual_"))] @ inverse[g.name] for g in obj.vertex_groups]
@@ -118,6 +126,8 @@ for obj in parts:
                 obj.data.transform(inverse[name])
                 inverse[name] = Matrix.Identity(4)
             obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
+            if medusa and name=="obj2":
+                hide[name] = "ballon"
             if any(b["name"]==name and "visible" in b for b in bones):
                 hide[name] = name
         continue
@@ -193,12 +203,12 @@ for arm in data["arms"]:
         solution = np.linalg.lstsq(X,target,rcond=None)[0]
         assert np.max(abs(X@solution-target)) < .00001
         name = names[i]
-        if acid and arm["name"].startswith("RUKA_PR"):
+        if (acid or medusa) and arm["name"].startswith("RUKA_PR"):
             aliases["right_"+name] = name
             name = "right_"+name
             hide[name] = arm["name"]
         inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
-        if not (shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid) and i >= 42:
+        if not (shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa) and i >= 42:
             hide[name] = "null92_1_3"
         if bomb or (crossbow and arm["name"].startswith("RUKA_PR")):
             hide[name] = arm["name"]

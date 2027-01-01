@@ -144,6 +144,15 @@ private:
     void LoadAcidPreview();
     void PlayAcidPreview(EAcidPreview State);
     void TickAcidPreview(float Dt,bool Animate,bool ReloadRequested,bool Alternate);
+    UPROPERTY() TObjectPtr<USkeletalMesh> MedusaPreviewModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> MedusaPreviewClips;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> MedusaPreviewSounds;
+    enum class EMedusaPreview { Rest, Move, Action, Lower, Raise, Reload, AlternateIdle, Off };
+    EMedusaPreview MedusaPreview = EMedusaPreview::Off;
+    float MedusaTime = 0;
+    void LoadMedusaPreview();
+    void PlayMedusaPreview(EMedusaPreview State);
+    void TickMedusaPreview(float Dt,bool Animate,bool ReloadRequested);
     void LoadMinigunPreview();
     void PlayMinigunPreview(EMinigunPreview State);
     void TickMinigunPreview(float Dt,bool Animate,bool Inspect);

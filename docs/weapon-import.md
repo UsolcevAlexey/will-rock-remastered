@@ -277,3 +277,40 @@ switching away for the empty lowering clip. The preview uses three sound
 cues. The ground hit recording is saved for world events. Projectile and
 impact effects, gameplay behavior, item placement and runtime LOD switching
 remain separate. No game launch is required for the art checks.
+
+## Medusa gun (#81)
+
+Use the separate local test copy in `build/wrtest/dg` and existing FP53 hand
+inputs and material. Keep the source, generated artwork, sound, exports,
+renders and UE packages local.
+
+1. Run `node tools/medusa.mjs` to read the four MDG templates and extract
+   the seven first-person parts, two arms, seven clips and three world models.
+   Run `python tools/medusa_maps.py` with NumPy. Game, Tank and Control retain
+   the three original paintings. World packs the additional pickup artwork.
+   Each set has a 4096-square base color, DirectX normal and AO/roughness/metallic
+   texture. Surface detail and material masks are procedural.
+2. In Blender 4.5 run tools/arms_blender.py with
+   `-- --medusa --study build/medusa81` for matched views and Parts.blend,
+   then with `-- --medusa --detail build/medusa81` for FP.blend and SK_FP.fbx.
+   The transform removes the export parent and aligns both hands and the
+   rifle together. The action panel stays angular. The barrel shroud,
+   vent rims, tank seams, strap fasteners and rails have curved geometry.
+3. Run tools/check_medusa81.py in Blender to verify weights, hand proximity,
+   reversed draw, visibility and control travel during SHOOT. There is no
+   separate charge clip. This writes first-person stills and static distance
+   studies with 30,225 / 14,507 / 6,091 triangles excluding arms.
+4. Build WillRockEditor. Run tools/arms_ue.py with WR_MEDUSA81=1 in an
+   unattended renderer-enabled editor. Use a fresh /Game/Reference/Medusa81
+   destination since the importer reuses existing assets. Run
+   tools/verify_medusa81.py in a new editor session to verify the saved
+   materials, textures, animations, props and sounds.
+5. Set WR_MEDUSA_DIR=build/medusa81 and run `node --test tests/*.test.mjs`
+   with the other local test folders enabled.
+
+WRRangeMode slot 8 is a visual preview. The two idle clips alternate while
+stationary. Left mouse and R play the shot and reload with their recordings.
+The break sound is reserved for a future world event. Petrification, damage,
+item placement and runtime LOD switching are separate integration work.
+The ammunition bundle uses a provisional 10x conversion for the art study.
+Confirm its scale against a placement in the original level before use.
