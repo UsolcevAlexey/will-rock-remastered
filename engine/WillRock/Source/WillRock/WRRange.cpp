@@ -6,7 +6,7 @@
 #include "UObject/UObjectIterator.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
-#include "Components/PointLightComponent.h"
+#include "WRWeaponFX.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/SkeletalMesh.h"
@@ -30,18 +30,12 @@ AWRRangePlayer::AWRRangePlayer()
     Camera->SetupAttachment(RootComponent);
     Camera->SetRelativeLocation(FVector(0,0,64));
     Camera->bUsePawnControlRotation = true;
-    Arms = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Colt"));
+    Arms = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Arms"));
     Arms->SetupAttachment(Camera);
     Arms->SetRelativeTransform(FTransform(FRotator(-1.377,3,0), FVector(-44.874,-22.201,19.832)).Inverse());
     Arms->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Arms->SetCastShadow(false);
-    Flash = CreateDefaultSubobject<UPointLightComponent>(TEXT("Muzzle"));
-    Flash->SetupAttachment(Camera);
-    Flash->SetRelativeLocation(FVector(72,16.6,-6.5));
-    Flash->SetLightColor(FLinearColor(1,.48f,.12f));
-    Flash->SetAttenuationRadius(260);
-    Flash->SetCastShadows(false);
-    Flash->SetIntensity(0);
+    FX = CreateDefaultSubobject<UWRWeaponFX>(TEXT("WeaponFX"));
     GetCharacterMovement()->MaxWalkSpeed = 620;
     GetCharacterMovement()->MaxAcceleration = 7200;
     GetCharacterMovement()->BrakingDecelerationWalking = 7200;
@@ -76,37 +70,17 @@ void AWRRangePlayer::BeginPlay()
         }
         bOutdoorReplay = FParse::Param(FCommandLine::Get(),TEXT("WROutdoorReplay"));
     }
-    const TCHAR* Rig = FPackageName::DoesPackageExist(TEXT("/Game/Reference/FP87/SK_FP")) ? TEXT("FP87") : TEXT("FP53");
-    const FString MeshPath = FString::Printf(TEXT("/Game/Reference/%s/SK_FP.SK_FP"),Rig);
-    Arms->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr,*MeshPath));
+    LoadArsenal();
+    if (!Kit.Available[WR::Colt])
+    {
+        UE_LOG(LogTemp,Error,TEXT("WR range requires a complete Colt rig"));
+        SetActorTickEnabled(false);
+        return;
+    }
+    BaseFov=Camera->FieldOfView;
     Arms->SetAnimationMode(EAnimationMode::AnimationSingleNode);
     Arms->AddTickPrerequisiteActor(this);
-    for (const TCHAR* Name : {TEXT("IDLE"),TEXT("RUN"),TEXT("SHOOT"),TEXT("PREPARE_TO_SHOOT"),TEXT("RECHARGE"),TEXT("FORCE_RECHARGE")})
-    {
-        FString Path = FString::Printf(TEXT("/Game/Reference/%s/SK_FPArmature_%s.SK_FPArmature_%s"),Rig,Name,Name);
-        UAnimSequence* Seq = LoadObject<UAnimSequence>(nullptr,*Path);
-        if (!Seq || !Arms->GetSkeletalMeshAsset() || Arms->GetSkeletalMeshAsset()->GetSkeleton()!=Seq->GetSkeleton())
-        {
-            UE_LOG(LogTemp,Error,TEXT("WR range missing compatible rig %s"),Name);
-            SetActorTickEnabled(false);
-            return;
-        }
-        Clips.Add(Seq);
-    }
-    ColtModel = Arms->GetSkeletalMeshAsset();
-    LoadShovel();
-    LoadShotgun();
-    LoadMachine();
-    LoadCrossbow();
-    LoadBomb();
-    LoadMinigunPreview();
-    LoadBazookaPreview();
-    LoadAcidPreview();
-    LoadMedusaPreview();
-    LoadAtomicPreview();
-    Shot = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_shoot.wpn_colt_shoot"));
-    Reload = LoadObject<USoundBase>(nullptr,TEXT("/Game/Range55/wpn_colt_recharge.wpn_colt_recharge"));
-    PlayClip(Idle);
+    EquipPose();
     if (GetWorld()->GetPackage()->GetName().Contains(TEXT("/Material63/")) && FParse::Param(FCommandLine::Get(),TEXT("WRAir")))
     {
         Air = NewObject<UWRCanyonAir>(this);
@@ -123,42 +97,11 @@ void AWRRangePlayer::BeginPlay()
     if (auto* PC = Cast<APlayerController>(Controller)) PC->SetInputMode(FInputModeGameOnly());
 }
 
-void AWRRangePlayer::PlayClip(EClip Next)
-{
-    Clip = Next;
-    Phase = 0;
-    Arms->SetAnimation(Clips[Clip]);
-    Arms->Stop();
-    if (Next >= EmptyReload)
-    {
-        UGameplayStatics::PlaySound2D(this,Reload);
-        UE_LOG(LogTemp,Display,TEXT("WR range reload frame=%d ammo=%d"),Frame,Ammo);
-    }
-}
-
-void AWRRangePlayer::Shoot()
-{
-    --Ammo;
-    PlayClip(Fire);
-    SinceShot = 0;
-    UGameplayStatics::PlaySound2D(this,Shot);
-    FHitResult Hit;
-    const FVector Origin = Camera->GetComponentLocation();
-    const FVector End = Origin + Controller->GetControlRotation().Vector()*20000;
-    bHit = GetWorld()->LineTraceSingleByChannel(Hit,Origin,End,ECC_Visibility,FCollisionQueryParams(NAME_None,false,this));
-    if (bHit) Impact = Hit.ImpactPoint;
-    AActor* Target = Hit.GetActor();
-    const bool bBull = Target && Target->ActorHasTag(TEXT("Bull"));
-    if (Enemy && Target==Enemy) Enemy->Bullet();
-    if (bBull) Target->Destroy();
-    UE_LOG(LogTemp,Display,TEXT("WR range shot frame=%d ammo=%d bull=%d"),Frame,Ammo,int32(bBull));
-}
-
 void AWRRangePlayer::Tick(float Dt)
 {
     Super::Tick(Dt);
     auto* PC = Cast<APlayerController>(Controller);
-    if (!PC || Clip < 0) return;
+    if (!PC || !Kit.Available[WR::Colt]) return;
     float X,Y;
     PC->GetInputMouseDelta(X,Y);
     FRotator Aim = PC->GetControlRotation().GetNormalized();
@@ -168,6 +111,7 @@ void AWRRangePlayer::Tick(float Dt)
     float Right = int(PC->IsInputKeyDown(EKeys::D))-int(PC->IsInputKeyDown(EKeys::A));
     bool bJump = PC->WasInputKeyJustPressed(EKeys::SpaceBar);
     bool bShoot = PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+    bShoot |= PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
     bool bReload = PC->WasInputKeyJustPressed(EKeys::R);
     const bool bRestored = GetWorld()->GetPackage()->GetName().Contains(TEXT("/Material63/"));
     const bool bSculpt = GetWorld()->GetPackage()->GetName().Contains(TEXT("/Sculpt61/"));
@@ -271,193 +215,19 @@ void AWRRangePlayer::Tick(float Dt)
     AddMovementInput(FRotationMatrix(Flat).GetUnitAxis(EAxis::Y),Right);
     if (bJump) Jump(); else StopJumping();
 
-    TickThrownBomb(Dt);
-    if (ShovelModel && PC->WasInputKeyJustPressed(EKeys::One)) WantedWeapon = 1;
-    if (PC->WasInputKeyJustPressed(EKeys::Two)) WantedWeapon = 2;
-    if (ShotgunModel && PC->WasInputKeyJustPressed(EKeys::Three)) WantedWeapon = 3;
-    if (MachineModel && PC->WasInputKeyJustPressed(EKeys::Four)) WantedWeapon = 4;
-    if (CrossbowModel && PC->WasInputKeyJustPressed(EKeys::Five)) WantedWeapon = 5;
-    if (BombModel && BombCount && PC->WasInputKeyJustPressed(EKeys::Zero)) WantedWeapon = 10;
-    if (BazookaPreviewModel && PC->WasInputKeyJustPressed(EKeys::Six)) WantedWeapon = 6;
-    if (AcidPreviewModel && PC->WasInputKeyJustPressed(EKeys::Seven)) WantedWeapon = 7;
-    if (MedusaPreviewModel && PC->WasInputKeyJustPressed(EKeys::Eight)) WantedWeapon = 8;
-    if (AtomicPreviewModel && PC->WasInputKeyJustPressed(EKeys::Hyphen)) WantedWeapon = 11;
-    if (MinigunPreviewModel && PC->WasInputKeyJustPressed(EKeys::Nine)) WantedWeapon = 9;
-    const bool CanEquip = Shovel==EShovel::Off && Shotgun==EShotgun::Off && Machine==EMachine::Off &&
-        Bow==EBow::Off && Bomb==EBomb::Off && MngPreview==EMinigunPreview::Off &&
-        BskPreview==EBazookaPreview::Off && AcidPreview==EAcidPreview::Off &&
-        MedusaPreview==EMedusaPreview::Off && AtomicPreview==EAtomicPreview::Off && Clip<=Run;
-    if (CanEquip && WantedWeapon==7)
+    if (Health)
     {
-        Arms->SetSkeletalMeshAsset(AcidPreviewModel);
-        PlayAcidPreview(EAcidPreview::Raise);
-        Flash->SetIntensity(0);
-        bPendingReload = bHit = false;
-        SinceShot = 10;
+        static const FKey Numbers[] = {EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
+            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Zero,EKeys::Hyphen};
+        static_assert(UE_ARRAY_COUNT(Numbers)==UE_ARRAY_COUNT(WR::Order));
+        for (int32 I=0; I<UE_ARRAY_COUNT(Numbers); ++I)
+            if (PC->WasInputKeyJustPressed(Numbers[I])) Kit.Select(WR::Order[I]);
+        if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) || PC->WasInputKeyJustPressed(EKeys::RightBracket))
+            Kit.Cycle(1);
+        if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) || PC->WasInputKeyJustPressed(EKeys::LeftBracket))
+            Kit.Cycle(-1);
     }
-    if (AcidPreview!=EAcidPreview::Off)
-    {
-        TickAcidPreview(Dt,bShoot,bReload,PC->IsInputKeyDown(EKeys::LeftShift));
-        ++Frame;
-        return;
-    }
-    if (CanEquip && WantedWeapon==8)
-    {
-        Arms->SetSkeletalMeshAsset(MedusaPreviewModel);
-        PlayMedusaPreview(EMedusaPreview::Raise);
-        Flash->SetIntensity(0);
-        bPendingReload = bHit = false;
-        SinceShot = 10;
-    }
-    if (MedusaPreview!=EMedusaPreview::Off)
-    {
-        TickMedusaPreview(Dt,bShoot,bReload);
-        ++Frame;
-        return;
-    }
-    if (CanEquip && WantedWeapon==11)
-    {
-        Arms->SetSkeletalMeshAsset(AtomicPreviewModel);
-        PlayAtomicPreview(EAtomicPreview::Raise);
-        Flash->SetIntensity(0);
-        bPendingReload = bHit = false;
-        SinceShot = 10;
-    }
-    if (AtomicPreview!=EAtomicPreview::Off)
-    {
-        TickAtomicPreview(Dt,bShoot,bReload,PC->IsInputKeyDown(EKeys::LeftShift));
-        ++Frame;
-        return;
-    }
-    if (CanEquip && WantedWeapon==6)
-    {
-        Arms->SetSkeletalMeshAsset(BazookaPreviewModel);
-        PlayBazookaPreview(EBazookaPreview::Raise);
-        Flash->SetIntensity(0);
-        bPendingReload = bHit = false;
-        SinceShot = 10;
-    }
-    if (BskPreview!=EBazookaPreview::Off)
-    {
-        TickBazookaPreview(Dt,bShoot);
-        ++Frame;
-        return;
-    }
-    if (CanEquip && WantedWeapon==9)
-    {
-        Arms->SetSkeletalMeshAsset(MinigunPreviewModel);
-        PlayMinigunPreview(EMinigunPreview::Raise);
-        Flash->SetIntensity(0);
-        bPendingReload = bHit = false;
-        SinceShot = 10;
-    }
-    if (MngPreview!=EMinigunPreview::Off)
-    {
-        TickMinigunPreview(Dt,bShoot,bReload);
-        ++Frame;
-        return;
-    }
-    if (CanEquip && WantedWeapon==10)
-    {
-        Arms->SetSkeletalMeshAsset(BombModel);
-        PlayBomb(EBomb::Raise);
-        Flash->SetIntensity(0);
-        bPendingReload = bHit = false;
-        SinceShot = 10;
-    }
-    if (Bomb!=EBomb::Off)
-    {
-        TickBomb(Dt,bShoot);
-        ++Frame;
-        return;
-    }
-    if (CanEquip && WantedWeapon==5)
-    {
-        Arms->SetSkeletalMeshAsset(CrossbowModel);
-        BaseFov = Camera->FieldOfView;
-        PlayBow(EBow::Raise);
-        Flash->SetIntensity(0);
-        bPendingReload = bHit = false;
-        SinceShot = 10;
-    }
-    if (Bow!=EBow::Off)
-    {
-        TickBow(Dt,bShoot,bReload,Health>0 && PC->IsInputKeyDown(EKeys::RightMouseButton));
-        ++Frame;
-        return;
-    }
-    if (CanEquip && WantedWeapon==4)
-    {
-        Arms->SetSkeletalMeshAsset(MachineModel);
-        PlayMachine(EMachine::Raise);
-        bPendingReload = bHit = false;
-        SinceShot = 10;
-    }
-    if (Machine!=EMachine::Off)
-    {
-        TickMachine(Dt,bShoot);
-        ++Frame;
-        return;
-    }
-    if (CanEquip && WantedWeapon==3)
-    {
-        Arms->SetSkeletalMeshAsset(ShotgunModel);
-        PlayShotgun(EShotgun::Raise);
-        bPendingReload = bHit = false;
-        SinceShot = 10;
-    }
-    if (Shotgun!=EShotgun::Off)
-    {
-        TickShotgun(Dt,bShoot,bReload);
-        ++Frame;
-        return;
-    }
-    if (CanEquip && WantedWeapon==1)
-    {
-        Arms->SetSkeletalMeshAsset(ShovelModel);
-        PlayShovel(EShovel::Raise);
-        Flash->SetIntensity(0);
-        bPendingReload = bHit = false;
-    }
-    if (Shovel!=EShovel::Off)
-    {
-        SinceShot += Dt;
-        TickShovel(Dt,bShoot,WantedWeapon!=1);
-        ++Frame;
-        return;
-    }
-    if (bReload && Clip<EmptyReload && Ammo<Capacity) bPendingReload = true;
-    SinceShot += Dt;
-    Phase += Dt;
-    constexpr float Seconds[] = {1,1,.15f,.13f,2.23f,2.23f};
-    if (Clip==Fire && Phase>=Seconds[Fire])
-    {
-        const float Carry = Phase-Seconds[Fire];
-        PlayClip(Recover);
-        Phase = Carry;
-    }
-    if (Clip>=Recover && Phase>=Seconds[Clip])
-    {
-        if (Clip>=EmptyReload)
-        {
-            Ammo = Capacity;
-            UE_LOG(LogTemp,Display,TEXT("WR range ready frame=%d ammo=%d"),Frame,Ammo);
-        }
-        PlayClip(Idle);
-    }
-    if (Clip<=Run)
-    {
-        const EClip Move = GetVelocity().SizeSquared2D()>100 ? Run : Idle;
-        if (!Ammo) PlayClip(EmptyReload);
-        else if (bPendingReload) PlayClip(TacticalReload);
-        else if (bShoot) Shoot();
-        else if (Clip!=Move) PlayClip(Move);
-        else Phase = FMath::Fmod(Phase,1.f);
-        bPendingReload = false;
-    }
-    Flash->SetIntensity(SinceShot<.06f ? 1250.f : 0.f);
-    const float Time = Clips[Clip]->GetPlayLength()*Phase/Seconds[Clip];
-    Arms->SetPosition(FMath::RoundToInt(Time*60)/60.f,false);
+    AdvanceWeapons(Dt,{bShoot,bReload,GetVelocity().SizeSquared2D()>100},Health && PC->IsInputKeyDown(EKeys::RightMouseButton));
     ++Frame;
 }
 
@@ -470,53 +240,26 @@ void AWRRangeHUD::DrawHUD()
     const FLinearColor Gold(1,.68f,.18f);
     if (P->Enemy)
         DrawText(P->Health ? FString::Printf(TEXT("HP  %d"),P->Health) : FString(TEXT("DEFEATED")),Gold,44*S,2*Y-90*S,nullptr,3*S);
-    const float Age = P->SinceShot;
+
     for (int I=0; I<4; ++I)
     {
         float A = I*HALF_PI;
         float DX = FMath::Cos(A)*S, DY = FMath::Sin(A)*S;
         DrawLine(X+DX*6,Y+DY*6,X+DX*17,Y+DY*17,FLinearColor::White,2*S);
     }
-    auto Burst = [&](FVector Pos,float Radius,int Rays)
+    const auto& K=P->Kit;
+    const auto W=K.Active;
+    const FString Label=K.Legacy && W==WR::Medusa ? TEXT("NUKE ARCHIVE") : ANSI_TO_TCHAR(WR::Table[W].Label);
+    FString Count;
+    if (W!=WR::Shovel)
     {
-        const FVector C = Project(Pos);
-        if (C.Z<=0) return;
-        for (int I=0; I<Rays; ++I)
-        {
-            const float A = I*2.4f;
-            float R = Radius*S*(.3f+.7f*FMath::Square(FMath::Cos(I*1.7f)));
-            for (int Layer=5; Layer>0; --Layer)
-            {
-                const float T = Layer*.2f;
-                const FLinearColor Flame(1,1-.6f*T,1-.97f*T,.65f-.58f*T);
-                DrawLine(C.X,C.Y,C.X+R*T*FMath::Cos(A),C.Y+R*T*FMath::Sin(A),Flame,Radius*S*.11f*(1.1f-T));
-            }
-        }
-    };
-    if (P->BurstAge<.32f) Burst(P->BurstPosition,125*(1-P->BurstAge/.32f),45);
-    if (P->Shovel!=AWRRangePlayer::EShovel::Off) return;
-    if (P->MngPreview!=AWRRangePlayer::EMinigunPreview::Off ||
-        P->BskPreview!=AWRRangePlayer::EBazookaPreview::Off ||
-        P->AcidPreview!=AWRRangePlayer::EAcidPreview::Off ||
-        P->MedusaPreview!=AWRRangePlayer::EMedusaPreview::Off ||
-        P->AtomicPreview!=AWRRangePlayer::EAtomicPreview::Off)
-    {
-        DrawText(TEXT("VISUAL PREVIEW"),Gold,2*X-300*S,41*S,nullptr,2*S);
-        return;
+        Count=FString::FromInt(K.Loaded[W]);
+        if (K.Spare[W]>0) Count+=FString::Printf(TEXT(" / %d"),K.Spare[W]);
+        else if (K.Spare[W]<0) Count+=TEXT(" / INF");
     }
-    const bool HasBow = P->Bow!=AWRRangePlayer::EBow::Off;
-    if (!HasBow && Age<.06f) Burst(P->Flash->GetComponentLocation(),90*(1-Age*10),39);
-    if (P->bHit && Age<.14f) Burst(P->Impact,32*(1-Age*6),12);
-    DrawRect(FLinearColor(0,0,0,.64f),2*X-212*S,35*S,178*S,60*S);
-    const bool HasShotgun = P->Shotgun!=AWRRangePlayer::EShotgun::Off;
-    int32 Rounds = P->Ammo;
-    if (P->Bomb!=AWRRangePlayer::EBomb::Off) Rounds = P->BombCount;
-    else if (HasBow) Rounds = P->Bolts;
-    else if (P->Machine!=AWRRangePlayer::EMachine::Off) Rounds = P->MachineRounds;
-    else if (HasShotgun) Rounds = P->Shells;
-    DrawText(FString::Printf(TEXT("- / %02d"),Rounds),Gold,2*X-190*S,41*S,nullptr,3*S);
-    if (P->Shotgun==AWRRangePlayer::EShotgun::Load)
-        DrawRect(Gold,2*X-212*S,95*S,178*S*P->ShotgunTime/2.f,4*S);
-    if (P->Clip>=AWRRangePlayer::EmptyReload)
-        DrawRect(Gold,2*X-212*S,95*S,178*S*P->Phase/2.23f,4*S);
+    DrawRect(FLinearColor(0,0,0,.62f),2*X-256*S,32*S,224*S,88*S);
+    DrawText(Label,Gold,2*X-240*S,40*S,nullptr,1.55f*S);
+    DrawText(Count,FLinearColor::White,2*X-240*S,66*S,nullptr,2.4f*S);
+    if (K.Reloading() || K.State==WR::Prepare || K.State==WR::SpinUp || K.State==WR::Feed || K.State==WR::Wait)
+        DrawRect(Gold,2*X-256*S,116*S,224*S*(K.State==WR::Wait ? 1 : K.Time/K.Duration()),4*S);
 }
