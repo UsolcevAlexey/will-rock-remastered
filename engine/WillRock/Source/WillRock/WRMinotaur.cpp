@@ -1,4 +1,6 @@
 #include "WRMinotaur.h"
+#include "WRArsenal.h"
+#include "WRWeaponFX.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -21,7 +23,7 @@ AWRMinotaur::AWRMinotaur()
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Flame = CreateDefaultSubobject<UPointLightComponent>(TEXT("Axe"));
     Flame->SetupAttachment(Body);
-    Flame->SetLightColor(FLinearColor(1,.24,.03));
+    Flame->SetLightColor(FLinearColor(1,.24f,.03f));
     Flame->SetAttenuationRadius(300);
     Flame->SetIntensity(0);
     Flame->SetCastShadows(false);
@@ -152,10 +154,23 @@ void AWRMinotaur::Enter(EPose Next)
     if (Pose==Regen) Sound(TEXT("regeneration"));
 }
 
-void AWRMinotaur::Bullet()
+void AWRMinotaur::WeaponHit(int32 Weapon,int32 Power,UWRWeaponFX* Visuals,USoundBase* BreakSound)
 {
     if (!Ready || !Life || Pose==Wake || Pose==Regen) return;
-    if (--Life)
+    Life=FMath::Max(0,Life-Power);
+    if (!Life && (Weapon==WR::Medusa || Weapon==WR::Acid || Weapon==WR::Bow || Weapon==WR::Atomic))
+    {
+        FX=Visuals;
+        Shatter=BreakSound;
+        Effect=Weapon;
+        EffectTime=0;
+        Flight=0;
+        Flame->SetIntensity(0);
+        SetActorEnableCollision(false);
+        if (Weapon==WR::Medusa) Materials(true);
+        return;
+    }
+    if (Life)
     {
         Sound(TEXT("hit"));
         Enter(Life%2 ? Hurt : Hurt2);
@@ -171,7 +186,33 @@ void AWRMinotaur::Bullet()
 
 int AWRMinotaur::Advance(float Dt,int Frame)
 {
-    if (!Ready) return 0;
+    if (!Ready || Disintegrated) return 0;
+    if (Effect)
+    {
+        const float Old=EffectTime;
+        EffectTime+=Dt;
+        const float T=FMath::Min(1.f,EffectTime/(Effect==WR::Bow ? 1.25f : .76f));
+        const FVector Center=GetActorLocation();
+        const bool Stone=Effect==WR::Medusa;
+        if (!Stone)
+        {
+            const float Swell=Effect==WR::Acid ? 1+.64f*T*T : 1-.7f*T*T;
+            Mesh->SetRelativeScale3D(FVector(Swell,Swell,Effect==WR::Atomic ? 1-.96*T : Swell));
+            if (IsValid(FX) && int(Old*20)!=int(EffectTime*20))
+            {
+                const FVector Start=Center+FVector(38*FMath::Sin(T*25),38*FMath::Cos(T*25),60-100*T);
+                FX->Trail(Effect,Start,Start+FVector(0,0,45));
+            }
+        }
+        if (T>=1)
+        {
+            if (IsValid(FX)) FX->Impact(Effect==WR::Atomic ? WR::Bow : Effect,Center,FVector::UpVector);
+            if (Stone && Shatter) UGameplayStatics::PlaySoundAtLocation(this,Shatter,Center);
+            Mesh->SetVisibility(false);
+            Disintegrated=true;
+        }
+        return 0;
+    }
     Clock = Frame;
     if (Frame<0) { DrawPose(Pose==Wake ? 418 : 591); return 0; }
     struct FClip { int Start, End; float Duration; int Event; };

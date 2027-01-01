@@ -1,5 +1,8 @@
 # Local weapon art workflow
 
+For the integrated loadout, controls and editor tests see [the range](range.md).
+The sections below describe asset preparation for each weapon.
+
 ## Colt (#17)
 
 Build the editor and prepare the local #53 hands and #87 FBX and maps
@@ -36,7 +39,7 @@ material. Set WR_SHOVEL73=1 for tools/arms_ue.py in the editor process.
 Use a fresh /Game/Reference/Shovel73 destination as imports skip existing assets.
 
 In WRRangeMode select the shovel with 1 and Colt with 2. Left mouse swings.
-The clip durations follow the source. Contact at 0.35 seconds, 185 cm reach
+The clip durations follow the source. Contact at source frame 13 of 21, 185 cm reach
 and one Colt-equivalent damage event are provisional. Check timing, contact
 and grip in play when requested. World pickup and distance LODs remain open.
 Keep all local assets and renders outside Git.
@@ -125,10 +128,10 @@ local outputs under build/crossbow76 and /Game/Reference/Crossbow76.
    assets in a new editor session.
 
 In WRRangeMode use 5 to equip, left mouse to fire, right mouse for zoom and
-R to refill. Seven bolts, range traces, damage, zoom strength and the sound
+R to refill. Seven bolts, projectile speed, damage, zoom strength and the sound
 event assignments are provisional. The original animation controls the bolt
-visibility within each action. Persistent magazine depletion, projectile
-flight, pickups, runtime LOD switching and play verification remain open.
+visibility within each action. Pickup integration, persistent visual depletion of spare bolts,
+runtime LOD switching and play verification remain open.
 
 ## Bomb (#77)
 
@@ -159,12 +162,9 @@ animation checks passed; the three 4K maps, both material slots, all seven
 saved sequences, the static mesh and three local sound effects were verified
 on reload. The editor build succeeded.
 
-In WRRangeMode, slot 0 selects the model, with the source visibility keys
-driving the handoff to a scripted visual-only prop. The local inventory,
-visual motion and effects timing are prototype choices; they are not a claim
-of matching original game mechanics. No gameplay launch was performed.
-Pickup/ammo integration, real campaign behavior, damage, runtime LOD switching
-and in-play verification remain open. Keep imported assets and images local.
+Slot 0 releases a grenade into the world on the throw marker. It explodes
+on direct contact with an opponent or settles as a proximity mine. The
+range inventory, bounce, blast and activation distances are provisional.
 
 ## Minigun (#78)
 
@@ -198,12 +198,9 @@ are retained. No mechanical simulation or campaign behavior was introduced.
 Local verification: primary detail study 11,047 triangles with rounded barrel ends and
 collars. The static candidates have 5,301 and 2,226 triangles. Full-item visual study 11,506 triangles.
 All ten Blender animation checks, Win64 Development Editor build and saved UE5 asset reload passed.
-The visual studies and original sound effects stay local. Slot 9 in WRRangeMode selects a labeled visual-only animation preview.
-Hold the left mouse button for the repeating animation and audio preview.
-R plays the inspection action. The four preview cues use the start, loop,
-stop and reload recordings. All eight source effects are imported locally.
-Gameplay behavior, actual pickup/ammo integration and runtime LOD switching
-remain separate; no gameplay launch or weapon balancing was performed.
+Slot 9 spins up before firing. Emptying the belt plays the dry and stop
+actions before automatic reload when reserve ammunition is available.
+The visual studies and original sound effects stay local.
 
 ## Bazooka (#79)
 
@@ -236,11 +233,8 @@ local item frame. Placement and pickup behavior are outside this art pass.
 6. Set WR_BAZOOKA_DIR=build/bazooka79 and run `node --test tests/*.test.mjs`
    with the local test folders enabled.
 
-WRRangeMode slot 6 previews the original raise, idle, run, action and
-lower clips. The action uses the corresponding local sound. Flight,
-impact and water effects are imported for later event integration.
-No game launch, campaign changes or new damage behavior. Keep all
-extracted resources, generated artwork and editor assets local.
+Slot 7 fires a projectile with flight audio and blast damage. The water
+impact cue requires a Water actor tag. Keep derived assets local.
 
 ## Acid rifle (#80)
 
@@ -271,12 +265,9 @@ texture and the two scroll rates encoded in their names.
 5. Set WR_ACID_DIR=build/acid80 and run `node --test tests/*.test.mjs` with
    the local test folders enabled. All source and generated assets stay local.
 
-WRRangeMode slot 7 is a visual preview. The left mouse button plays the
-action. R and Left Shift + R play the two reloads. Hold Left Shift while
-switching away for the empty lowering clip. The preview uses three sound
-cues. The ground hit recording is saved for world events. Projectile and
-impact effects, gameplay behavior, item placement and runtime LOD switching
-remain separate. No game launch is required for the art checks.
+Slot 6 fires acid projectiles. R selects a reload from the current
+ammunition state. The hit cue plays on scenery and a lethal hit on the
+range minotaur causes swelling and rupture.
 
 ## Medusa gun (#81)
 
@@ -308,10 +299,8 @@ renders and UE packages local.
 5. Set WR_MEDUSA_DIR=build/medusa81 and run `node --test tests/*.test.mjs`
    with the other local test folders enabled.
 
-WRRangeMode slot 8 is a visual preview. The two idle clips alternate while
-stationary. Left mouse and R play the shot and reload with their recordings.
-The break sound is reserved for a future world event. Petrification, damage,
-item placement and runtime LOD switching are separate integration work.
+Slot 8 sends a beam through targets until it hits scenery. A lethal hit
+on the range minotaur uses the stone materials and shatter cue.
 The ammunition bundle uses a provisional 10x conversion for the art study.
 Confirm its scale against a placement in the original level before use.
 
@@ -343,14 +332,9 @@ recordings, local comparisons and editor packages outside version control.
 5. Set WR_ATOMIC_DIR=build/atomic82 and run `node --test tests/*.test.mjs`
    with the other local test folders enabled.
 
-WRRangeMode uses the hyphen key for visual preview. Hold left mouse to
-prepare and wait, release to play SHOOT followed by LOAD_ROCKET. R plays
-RECHARGE. Left Shift + R selects FORCE_RECHARGE. Hold Left Shift when
-switching away to see TAKE_OFF_EMPTY. Audio cues are inferred for preview
-from the animation keys, including shot frame 4 and carrier seating at
-reload frame 75. The explosion recording is reserved for impact events.
-This study does not simulate ammunition, projectile behavior, trails,
-explosions or damage. World meshes use the first-person unit conversion.
+Use the hyphen key to equip. Hold left mouse to prepare and wait, release
+to launch. LOAD_ROCKET follows when another round is loaded. R chooses
+the reload from the magazine state. World meshes use the first-person unit conversion.
 Level placement and runtime LOD switching remain separate work.
 
 ## Nuke legacy variant (#83)
@@ -382,9 +366,9 @@ references. Treat this as a legacy MDG variant for local inspection only.
    Set WR_NUKE_DIR=build/nuke83 for `node --test tests/*.test.mjs`.
 
 The optional `-WRNuke83` launch flag selects the archival study in WRRangeMode
-slot 8. Without the flag the slot retains Medusa81. The preview borrows the
+slot 8. Without the flag the slot retains Medusa81. The archival variant borrows the
 Medusa shot and reload recordings because no Nuke-specific sound files were
 identified. Original sound bindings are unknown. SM_Ammo represents both
 identical templates. World scale follows the view model for inspection.
-No new campaign weapon, effects or runtime LOD switching are enabled.
+This variant shares the Medusa mechanics and has no separate inventory slot.
 Keep the audit, source data, comparisons, recordings and generated assets local.

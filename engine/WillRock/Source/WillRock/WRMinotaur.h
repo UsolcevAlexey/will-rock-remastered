@@ -11,7 +11,7 @@ public:
     AWRMinotaur();
     void Setup(AActor* Player);
     int Advance(float Dt,int Frame);
-    void Bullet();
+    void WeaponHit(int32 Weapon,int32 Power,class UWRWeaponFX* Visuals,class USoundBase* BreakSound);
 private:
     struct FPart
     {
@@ -33,6 +33,11 @@ private:
     EPose Pose = Idle;
     int32 Life = 4, Counter = 0, Clock = 0;
     float Age = 0, Cooldown = 0, Flight = 0;
+    int32 Effect=0;
+    float EffectTime=0;
+    bool Disintegrated=false;
+    UPROPERTY() TObjectPtr<class UWRWeaponFX> FX;
+    UPROPERTY() TObjectPtr<class USoundBase> Shatter;
     bool Ready = false, Fired = false, Returned = false;
     FVector Axe, Velocity;
     void Enter(EPose Next);
