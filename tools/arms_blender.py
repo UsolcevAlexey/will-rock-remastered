@@ -35,9 +35,10 @@ bazooka = "--bazooka" in sys.argv
 acid = "--acid" in sys.argv
 medusa = "--medusa" in sys.argv
 atomic = "--atomic" in sys.argv
+nuke = "--nuke" in sys.argv
 # Some ACD meshes use the same source joint but have independent visibility.
 aliases = {}
-if shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa or atomic:
+if shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa or atomic or nuke:
     # Use the same camera-space transform as the Colt.
     bones = json.loads((folder.parent/"pistol53/arms.json").read_text())["bones"]
 rest = pose(0)
@@ -47,11 +48,11 @@ basis = Matrix(((0,0,1,0),(-1,0,0,0),(0,1,0,0),(0,0,0,1))) @ rest["null97"].inve
 
 mirror = Matrix.Diagonal((1,-1,1,1))
 camera = mirror @ basis
-if medusa:
+if medusa or nuke:
     # Remove the MDG export parent and retain the original centimetre units.
     # Rotate the complete pose about the same eye as FP53, including both hands.
     origin = Matrix.Translation(camera.translation)
-    base = camera @ pose(None)["null98"].inverted()
+    base = camera if nuke else camera @ pose(None)["null98"].inverted()
     units = (base @ pose(None)["flame_txt"]).to_scale().x
     camera = origin @ Matrix.Rotation(np.pi,4,"Z") @ Matrix.Scale(1/units,4) @ origin.inverted() @ base
 if bomb:
@@ -64,7 +65,7 @@ inverse = {}
 hide = {}
 hide_always = {b["name"] for b in bones if "visible" in b and not any(k[0] for k in b["visible"])}
 
-if crossbow or minigun or bazooka or acid or medusa or atomic:
+if crossbow or minigun or bazooka or acid or medusa or atomic or nuke:
     initial = {k:camera @ v for k,v in pose(1 if minigun else 0).items()}
     # Recover the two flexible limbs from the template's joint-local samples.
     for limb in data.get("limbs",[]):
@@ -82,7 +83,7 @@ if crossbow or minigun or bazooka or acid or medusa or atomic:
             inverse[joint] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
     if "--study" in sys.argv:
         import runpy
-        study = "atomic" if atomic else "medusa" if medusa else "acid" if acid else "bazooka" if bazooka else "minigun" if minigun else "crossbow"
+        study = "nuke" if nuke else "atomic" if atomic else "medusa" if medusa else "acid" if acid else "bazooka" if bazooka else "minigun" if minigun else "crossbow"
         runpy.run_path(str(Path(__file__).with_name(study+"_blender.py")),
                        init_globals=dict(folder=folder,initial=initial,data=data,names=names))
         raise SystemExit(0)
@@ -104,7 +105,7 @@ for obj in parts:
         obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
         hide[name] = name
         continue
-    if crossbow or minigun or bazooka or acid or medusa or atomic:
+    if crossbow or minigun or bazooka or acid or medusa or atomic or nuke:
         if obj.vertex_groups:
             # Convert the rounded, posed surface back to the flexible mesh bind frame.
             matrices = [initial[aliases.get(g.name,g.name.removeprefix("mng_visual_"))] @ inverse[g.name] for g in obj.vertex_groups]
@@ -127,7 +128,7 @@ for obj in parts:
                 obj.data.transform(inverse[name])
                 inverse[name] = Matrix.Identity(4)
             obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))),1., "REPLACE")
-            if medusa and name=="obj2":
+            if (medusa or nuke) and name=="obj2":
                 hide[name] = "ballon"
             if any(b["name"]==name and "visible" in b for b in bones):
                 hide[name] = name
@@ -165,17 +166,22 @@ for obj in parts:
     if name in ("clip","obj_47"):
         hide[name] = name
 
-img = bpy.data.images.load(str(folder / "Arm.dds"))
-assert img.size[0] == 1024
-img.filepath_raw = str(folder / "Arm.png")
-img.file_format = "PNG"
-img.save()
-mat = bpy.data.materials.new("Sleeves")
-mat.use_nodes = True
-tree = mat.node_tree
-node = tree.nodes.new("ShaderNodeTexImage")
-node.image = img
-tree.links.new(node.outputs["Color"],tree.nodes["Principled BSDF"].inputs["Base Color"])
+if nuke:
+    sys.path.insert(0,str(Path(__file__).parent))
+    from weapon_studio import pbr_material
+    mat = pbr_material(folder,"Sleeves","Hands")
+else:
+    img = bpy.data.images.load(str(folder / "Arm.dds"))
+    assert img.size[0] == 1024
+    img.filepath_raw = str(folder / "Arm.png")
+    img.file_format = "PNG"
+    img.save()
+    mat = bpy.data.materials.new("Sleeves")
+    mat.use_nodes = True
+    tree = mat.node_tree
+    node = tree.nodes.new("ShaderNodeTexImage")
+    node.image = img
+    tree.links.new(node.outputs["Color"],tree.nodes["Principled BSDF"].inputs["Base Color"])
 
 for arm in data["arms"]:
     if (bazooka or atomic) and arm["name"] in hide_always:
@@ -188,7 +194,7 @@ for arm in data["arms"]:
     for f, corners in zip(mesh.polygons,arm["faces"]):
         f.use_smooth = True
         for i,(_,u,v) in zip(f.loop_indices,corners):
-            uv.data[i].uv = (u,v)
+            uv.data[i].uv = ((8+4080*u)/4096,(8+4080*v)/4096) if nuke else (u,v)
     mesh.materials.append(mat)
     obj = bpy.data.objects.new(arm["name"],mesh)
     scene.collection.objects.link(obj)
@@ -209,7 +215,7 @@ for arm in data["arms"]:
             name = "right_"+name
             hide[name] = arm["name"]
         inverse[name] = Matrix(np.column_stack((solution,[0,0,0,1])).T.tolist())
-        if not (shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa or atomic) and i >= 42:
+        if not (shovel or shotgun or machine or crossbow or bomb or minigun or bazooka or acid or medusa or atomic or nuke) and i >= 42:
             hide[name] = "null92_1_3"
         if bomb or (crossbow and arm["name"].startswith("RUKA_PR")):
             hide[name] = arm["name"]
@@ -238,7 +244,7 @@ for arm in data["arms"]:
         offsets = {}
         for loop in mesh.loops:
             x,y = coords[loop.index].uv
-            if x>.30 and y>.31:
+            if not nuke and x>.30 and y>.31:
                 wave = np.sin(52*y+2*np.sin(21*x)) + .35*np.sin(98*y-13*x)
                 offsets[loop.vertex_index] = .073*wave+.105*np.exp(-((y-.326)/.011)**2)
         normals = [v.normal.copy() for v in mesh.vertices]

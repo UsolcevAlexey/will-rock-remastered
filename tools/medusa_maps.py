@@ -13,7 +13,7 @@ sheets={'Game':{'meduza01':(0,0,3968,512)},
 finishes=[((26,25,32),181,31),((63,70,83),116,188),((165,177,185),79,227),
           ((96,65,41),109,181),((102,18,18),106,48)]
 
-def paint(name,layout,atlas,rng):
+def paint(name,layout,atlas,rng,folder):
     left,top,size,w=layout
     src=np.fromfile(folder/(name+'.bmp'),np.uint8,offset=54).reshape(w,w,3)[::-1,:,::-1].astype('f')/255
     x,idx,c=cubic(w,size)
@@ -53,6 +53,16 @@ def paint(name,layout,atlas,rng):
             metal=np.where(emblem|dye,.02,.78)
             rough=np.where(emblem,.62,.35+.045*flake)
             height=.24*lum-.035*emblem+.023*noise+.022*flake
+        elif name=='newhand01':
+            # The legacy skin has its own cloth island and no metallic paint.
+            cloth=(x<174)&(y<284)&(b>r)
+            weave=np.sin(x*16)*np.cos(y*16)
+            rough=np.where(cloth,.77,.56-.08*lum)
+            height=.32*lum+np.where(cloth,.036*weave+.013*noise,.016*noise)
+            color=rgb
+            metal=np.zeros_like(lum)
+            polished=False
+            scuff=np.zeros_like(lum)
         else:
             polished=(lum>.53)|copper
             color=rgb*.89+.04
@@ -68,11 +78,11 @@ def paint(name,layout,atlas,rng):
         for out,img in zip(atlas,(color,normal,orm)):
             out[top+i:top+j,left:left+size]=np.clip(img[i-start:j-start]*255+.5,0,255)
 
-def generate(prefix,regions):
+def generate(prefix,regions,folder=folder):
     rng=np.random.default_rng(81)
     atlas=[np.full((4096,4096,3),v,np.uint8) for v in [(40,40,44),(128,128,255),(255,145,0)]]
-    for name,layout in regions.items():paint(name,layout,atlas,rng)
-    for i,(rgb,rough,metal) in enumerate(finishes):
+    for name,layout in regions.items():paint(name,layout,atlas,rng,folder)
+    for i,(rgb,rough,metal) in enumerate(finishes if prefix!="Hands" else ()):
         area=np.s_[i*800+32:i*800+736,3984:4080]
         noise=rng.standard_normal((704,96))
         atlas[0][area]=np.clip(rgb+noise[:,:,None]*2,0,255)
