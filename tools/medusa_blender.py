@@ -9,15 +9,20 @@ from medusa_maps import sheets
 from weapon_studio import setup,pbr_material,finish,render_study
 
 assets=json.loads((folder/'model.json').read_text())
+legacy=globals().get('legacy',False)
+if legacy:sheets={k:sheets[k] for k in ('Game','Tank')}
 regions={name:(prefix,*tile) for prefix,group in sheets.items() for name,tile in group.items()}
-scene,original,body=setup(folder,regions,'Medusa')
+scene,original,body=setup(folder,regions,'Nuke' if legacy else 'Medusa')
 materials={'Game':body}
-for prefix in ('Tank','Control','World'):
+for prefix in sheets:
+    if prefix=='Game':continue
     materials[prefix]=pbr_material(folder,prefix,prefix)
 body_axis=Vector((3.133,1.9,0))
 canisters={'ballon':(26,Vector((0,-.3205,0))),
            'bak':(26,Vector((.0025,-.0475,-.762))),
            'bak1&lod':(24,Vector((1.322,12.42,.59)))}
+
+if legacy:canisters['polySurface4']=canisters['ballon']
 
 def swatch(id,u,v):
     return ((3990+82*v)/4096,1-(70+id*800+630*u)/4096)
@@ -25,6 +30,7 @@ def swatch(id,u,v):
 def surface(name,idx):
     # Only round true circular features. Keep the angular action panel and grips.
     lo,hi=min(idx),max(idx)
+    if legacy and name=='obj4':return 0,Vector(),9
     if name in canisters:
         start,center=canisters[name]
         if start<=lo and hi<start+50:return 2,center,5
@@ -47,7 +53,8 @@ def tessellate(profile,points,uv,emit):
         return r
     radii=Vector([radial(v).length for v in points])
     directions=[radial(v).normalized() for v in points if radial(v).length>.012]
-    if any(a.dot(b)<.56 for a in directions for b in directions):
+    limit=-.01 if center.length==0 else .56
+    if any(a.dot(b)<limit for a in directions for b in directions):
         emit(points,uv)
         return
     for i in range(n+1):
@@ -87,6 +94,12 @@ def detail_mesh(name,emit):
         for z in (-.48,6.45):ridge(center,z,2.252,.245,2)
         ridge(center,-6.99,.63,.24,1,32)
         ridge(center,-7.42,.9,.16,2,32)
+    if legacy and name=='obj4':
+        # The legacy handle has only four vertices around each of five sections.
+        for x,r,w in [(-5.60,.895,.077),(-5.2,.56,.14),(-1,.56,.14),(-.60,.895,.077)]:
+            ridge(Vector(),x,r,w,3,36,0)
+        for i in range(-4,5):
+            ridge(Vector(),-3.1+.36*i,.896-.16*abs(.36*i),.054,1,32,0)
     if name!='flame_txt':return
     for z,r,w in [(-44.85,5.48,.89),(-37.45,5.14,.36),(-16.15,4.105,.48),
                   (-14.52,4.02,.66),(-6.07,1,.69),(1.6,1,.53),(31.21,1,.68),
@@ -165,17 +178,30 @@ def create(p,transform,detail):
     scene.collection.objects.link(obj)
     if detail:
         width=.0013 if name=='flame_txt' or '&lod' in name else .003 if name in canisters else .009
+        if legacy and name=="obj8":width=.024
         finish(obj,width=width,angle=40)
     return obj
 
 def study(group,transforms,export=None):
     render_study(group,transforms,export,folder=folder,create=create,assets=assets,
-                 focus=initial['ballon']@Vector((-2,-1,.6)),zoom=.45,reverse=True)
+                 focus=initial['ballon']@Vector((-2,-1,.6)),zoom=.37 if legacy else .45,reverse=True)
 
+if '--quick' in sys.argv:
+    scene.render.resolution_percentage=42
+    scene.cycles.samples=4
 if '--world-only' not in sys.argv:study('fp',initial)
 for obj in list(scene.objects):bpy.data.objects.remove(obj,do_unlink=True)
 basis=Matrix(((0,0,-1,0),(-1,0,0,0),(0,1,0,0),(0,0,0,1)))
-if '--fp-only' not in sys.argv:
+if legacy and '--fp-only' not in sys.argv:
+    for group,nodes in json.loads((folder/'bind.json').read_text()).items():
+        transforms={}
+        for name,node in nodes.items():
+            local=Matrix([node['bind'][i:i+4] for i in range(0,16,4)]).transposed()
+            transforms[name]=transforms.get(node.get('parent'),basis)@local
+        # Both exports carry the same quarter-scale parent. Match the FP model units.
+        scale=transforms[assets[group][0]['name']].to_scale().x
+        study(group,{name:Matrix.Scale(1/scale,4)@t for name,t in transforms.items()},'SM_'+group.title())
+elif '--fp-only' not in sys.argv:
     study('pickup',{p['name']:basis for p in assets['pickup']},'SM_Pickup')
     study('clip',{'bak':basis},'SM_Clip')
     study('ammo',{'ammo1&lod':basis@Matrix.Scale(10,4)},'SM_Ammo')

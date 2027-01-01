@@ -9,6 +9,7 @@ base = "/Game/Reference/FP51"
 detail = os.getenv("WR_HANDS_DETAIL") == "1"
 # Environment selector, local folder, UE folder, material slot, sound prefix and count.
 profiles = [
+    ("WR_NUKE83","nuke83","Nuke83","Nuke","nuke",2),
     ("WR_ATOMIC82","atomic82","Atomic82","Atomic","atomicgun",5),
     ("WR_MEDUSA81","medusa81","Medusa81","Medusa","medusa",3),
     ("WR_ACID80","acid80","Acid80","Acid","acidgun",4),
@@ -61,7 +62,7 @@ def load(file):
                 ui.anim_sequence_import_data.set_editor_property("custom_sample_rate",60)
             else:
                 ui.static_mesh_import_data.set_editor_property("auto_generate_collision",False)
-                if weapon and prefix in ("basooka","acidgun","medusa","atomicgun"):
+                if weapon and prefix in ("basooka","acidgun","medusa","atomicgun","nuke"):
                     ui.static_mesh_import_data.set_editor_property(
                         "normal_import_method",u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS_AND_TANGENTS)
             task.options = ui
@@ -110,10 +111,13 @@ skin = surface_material("Game" if weapon else "Hands","M_FP" if weapon else "M_A
 if not assets.does_asset_exist(base+"/M_FP"):
     assets.duplicate_asset("/Game/Reference/PistolOptimized/M_Game",base+"/M_FP")
 metal = assets.load_asset(base+"/M_FP")
-if weapon:
+legacy = weapon and prefix=="nuke"
+if legacy:
+    skin = surface_material("Hands","M_Hands")
+elif weapon:
     skin = assets.load_asset("/Game/Reference/FP53/M_Arm")
 assert metal and skin
-for mat in ([metal] if weapon else [metal,skin]):
+for mat in ([metal] if weapon and not legacy else [metal,skin]):
     mat.set_editor_property("used_with_skeletal_mesh",True)
     lib.recompile_material(mat)
     assets.save_loaded_asset(mat,False)
@@ -122,8 +126,9 @@ if weapon and prefix=="acidgun":
     import runpy
     acid = runpy.run_path(str(Path(__file__).with_name("acid_materials_ue.py")))
     assignments.update(acid["materials"](base,assets,tools,load))
-if weapon and prefix in ("medusa","atomicgun"):
-    for sheet in (("Ammo",) if prefix=="atomicgun" else ("Tank","Control")):
+extra_sheets = {"atomicgun":("Ammo",),"medusa":("Tank","Control"),"nuke":("Tank",)}
+if weapon:
+    for sheet in extra_sheets.get(prefix,()):
         mat = surface_material(sheet,"M_"+sheet)
         mat.set_editor_property("used_with_skeletal_mesh",True)
         lib.recompile_material(mat)
@@ -149,7 +154,7 @@ def preview(clip):
     rate = seconds*1000/clip["ms"]
     u.log(f"WR {name} {seconds} rate {rate}")
     assert seconds > 0
-    if weapon and prefix in ("basooka","acidgun","medusa","atomicgun"):
+    if weapon and prefix in ("basooka","acidgun","medusa","atomicgun","nuke"):
         sequence.set_editor_property("rate_scale",rate)
         assets.save_loaded_asset(sequence,False)
     if weapon:
@@ -190,11 +195,11 @@ for clip in json.loads((folder/"arms.json").read_text())["clips"]:
 
 if weapon:
     assert {str(slot.get_editor_property("material_slot_name")) for slot in slots} == set(assignments)
-    if prefix in ("basooka","acidgun","medusa","atomicgun"):
+    if prefix in ("basooka","acidgun","medusa","atomicgun","nuke"):
         props = ["SM_Pickup","SM_Ammo"]
         if prefix in ("basooka","atomicgun"):
             props.append("SM_Projectile")
-        world_materials = {}
+        world_materials = {"Nuke":metal,"Tank":assignments["Tank"]} if legacy else {}
         if prefix in ("medusa","atomicgun"):
             props.append("SM_Clip")
             shared = "Ammo" if prefix=="atomicgun" else "Tank"
@@ -216,7 +221,9 @@ if weapon:
         assets.save_loaded_asset(flight,False)
         u.log("WR flight bounds "+str(flight.get_bounds().box_extent))
     if prefix:
-        sounds = sorted((folder.parent/"wrtest/dg/sounds").glob(f"wpn_{prefix}_*.wav"))
+        # No Nuke recordings are present. Only the opt-in preview borrows MDG cues.
+        source = "medusa_gun" if legacy else prefix
+        sounds = sorted((folder.parent/"wrtest/dg/sounds").glob(f"wpn_{source}_*.wav"))
         assert len(sounds)==sound_count
         for sound in sounds:
             assert load(str(sound))

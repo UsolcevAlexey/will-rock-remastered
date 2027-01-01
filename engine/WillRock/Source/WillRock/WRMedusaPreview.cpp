@@ -3,12 +3,16 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
+#include "Misc/Parse.h"
 #include "Sound/SoundBase.h"
 
 void AWRRangePlayer::LoadMedusaPreview()
 {
-    const FString Base = TEXT("/Game/Reference/Medusa81/");
+    // The legacy model is a study of MDG, never a separate campaign slot.
+    const bool bLegacy = FParse::Param(FCommandLine::Get(),TEXT("WRNuke83"));
+    const FString Base = bLegacy ? TEXT("/Game/Reference/Nuke83/") : TEXT("/Game/Reference/Medusa81/");
     if (!FPackageName::DoesPackageExist(Base+TEXT("SK_FP"))) return;
     auto* Model = LoadObject<USkeletalMesh>(nullptr,*(Base+TEXT("SK_FP.SK_FP")));
     if (!Model) return;

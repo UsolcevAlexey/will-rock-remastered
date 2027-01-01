@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-export function readTracks({tree,nodes,child,count},frames,indices){
+export function readTracks({tree,nodes,child,count},frames,indices,firstKey=0){
   const floats=(n,offset=0)=>Array.from({length:(n.bytes.length-offset)/4},(_,i)=>n.bytes.readFloatLE(offset+4*i));
   const tracks=child(tree,744).children.filter(c=>c.id===745);
   const bones=[];
@@ -21,7 +21,7 @@ export function readTracks({tree,nodes,child,count},frames,indices){
           assert.equal(data.length,(width+1)*frames);
           bone[key]=Array.from({length:frames},(_,i)=>{
             const k=i*(width+1);
-            assert.equal(data[k],i);
+            assert.equal(data[k],i+firstKey);
             return data.slice(k+1,k+1+width);
           });
         }else if(constant)bone[key]=[floats(child(t,constant))];
@@ -32,7 +32,7 @@ export function readTracks({tree,nodes,child,count},frames,indices){
   const clips=child(tree,742).children.filter(n=>n.id===743).map(n=>{
     const end=n.bytes.indexOf(0);
     const [start,stop,ms]=floats(n,end+1);
-    return {name:n.bytes.toString('ascii',0,end),start,stop,ms};
+    return {name:n.bytes.toString('ascii',0,end),start:start-firstKey,stop:stop-firstKey,ms};
   });
   const skin=child(tree,750).children;
   const arms=indices.map(j=>{

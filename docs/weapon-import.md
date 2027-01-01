@@ -352,3 +352,39 @@ reload frame 75. The explosion recording is reserved for impact events.
 This study does not simulate ammunition, projectile behavior, trails,
 explosions or damage. World meshes use the first-person unit conversion.
 Level placement and runtime LOD switching remain separate work.
+
+## Nuke legacy variant (#83)
+
+The local pwp_nuke header pairs pwp_mdg with pwp_nuke. The item identifies
+itself as pwp_mdg_item. The model uses meduza01 and meduza02 with newhand01,
+a rotating crank and a distinct 50-sample shot. The ammo and projectile
+templates are byte-identical. In the reviewed copy, no literal pwp_nuke
+reference appeared in 66 level DSL files or 50 LG scene files. The DSL files
+include 17 with pwp_mdg references and 13 with sfx_nuke_burn. An effect name
+does not identify the weapon that uses it. This search cannot rule out indirect
+references. Treat this as a legacy MDG variant for local inspection only.
+
+1. Use the separate test copy under `build/wrtest/dg` and the FP53 camera
+   reference. Run `node tools/nuke.mjs` to write the local audit and normalize
+   the legacy per-face material records and one-based tracks in memory.
+   Run `python tools/nuke_maps.py` with NumPy for 4K base color, DirectX normal
+   and packed AO/roughness/metallic maps for Game, Tank and Hands.
+2. In Blender 4.5 run tools/arms_blender.py with
+   `-- --nuke --study build/nuke83` for the matched views, prop exports and
+   Parts.blend, then `-- --nuke --detail build/nuke83` for FP.blend and SK_FP.fbx.
+   Run tools/check_medusa81.py with `-- --nuke` to verify the seven actions,
+   reverse draw, hand proximity, crank rotation and tank visibility. Static
+   distance studies have 39,580 / 18,997 / 7,977 triangles excluding arms.
+3. Build WillRockEditor. Run tools/arms_ue.py with WR_NUKE83=1 in an
+   unattended renderer-enabled editor using a fresh /Game/Reference/Nuke83
+   destination. The importer reuses existing assets. Run tools/verify_nuke83.py
+   in a fresh session to check saved materials, sizes, motion and recordings.
+   Set WR_NUKE_DIR=build/nuke83 for `node --test tests/*.test.mjs`.
+
+The optional `-WRNuke83` launch flag selects the archival study in WRRangeMode
+slot 8. Without the flag the slot retains Medusa81. The preview borrows the
+Medusa shot and reload recordings because no Nuke-specific sound files were
+identified. Original sound bindings are unknown. SM_Ammo represents both
+identical templates. World scale follows the view model for inspection.
+No new campaign weapon, effects or runtime LOD switching are enabled.
+Keep the audit, source data, comparisons, recordings and generated assets local.
